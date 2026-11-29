@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs and local outputs
+*.log
+artifacts/trajectory_demo/
+artifacts/**/runs/
+delivery/**/runs/
+
+# Local experiment data (not part of the final delivery)
+artifacts/*.jsonl
+artifacts/*.csv
+artifacts/*.png
+artifacts/*.mp4

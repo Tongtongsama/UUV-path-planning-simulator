@@ -1,0 +1,20 @@
+{
+  "group": "G12",
+  "configuration": {
+    "revision": "feasible_v2",
+    "pitch_limit_deg": 70.0,
+    "lookahead": 2.3,
+    "turn_speed": 0.12,
+    "cruise_speed": 0.48,
+    "preview": 2.0,
+    "corner_trim": 1.5,
+    "pitch_rate_limit": 0.12,
+    "speed_rate_limit": 0.04,
+    "launch_pitch_tolerance_deg": 5.0,
+    "launch_q_tolerance": 0.05,
+    "launch_dwell_s": 0.5
+  },
+  "source_sha256": "067d76b9c7ccd38161a5037102dfaaa9aa66ca5eeeb3b0efae021a1f8fff0599",
+  "scope": "Frozen P0 candidate, not a full-matrix release",
+  "s3_remains_nominal": true
+}
