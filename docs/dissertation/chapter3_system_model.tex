@@ -1,0 +1,442 @@
+\chapter{System Model and Architecture}
+\label{chap:system-model}
+
+
+This chapter fixes the object of study. It defines the mission and its success criteria (\S{}3.1), the frames, state and assumptions the rest of the thesis relies on (\S{}3.2), the longitudinal model and its numerical treatment (\S{}3.3), the actuator configuration and the meaning of underactuation (\S{}3.4), the representation of the current (\S{}3.5), and the software architecture that carries commands and state between the components (\S{}3.6). Equations are numbered; the kinematic and dynamic equations are typeset in the final version, and the complete six-degree-of-freedom configuration file is reproduced in Appendix A. The parameters are given here rather than in the appendix because they determine whether any result in later chapters can be interpreted or reproduced.
+
+
+\section{System scope and requirements}
+
+
+The task is a point-to-point transit of a single unmanned underwater vehicle in the longitudinal plane. The vehicle starts at a given position and attitude, must reach a goal region without touching the obstacles of a map that is known before the run, and must remain within the attitude envelope of the vehicle while doing so. The map consists of rectangular obstacles with fixed extents; the start and the goal are given as points in the planning plane; the state used by the controller is the simulation ground truth. Nothing in the mission requires the vehicle to discover the map, to estimate its own state, or to react to anything that was not known at launch.
+
+
+The inputs of a run are therefore the map, the start and goal, the initial state, and one current level. The outputs are the executed trajectory, the sequence of commands and applied actuator values, and the records that make the run auditable: the transaction log, the state log, the command log, the pose log and a verdict produced by the acceptance checks. The distinction between the reference path and the executed trajectory is maintained throughout: the path is an input to guidance, the trajectory is what the dynamics produce, and only the latter is judged.
+
+
+Five requirements follow, and each is stated so that it can fail.
+
+
+\begin{itemize}
+\item \textbf{Safety.} The swept clearance between the vehicle and the inflated obstacle set must remain above a fixed threshold for the whole run, not only at the sampled path vertices.
+\item \textbf{Arrival.} The vehicle must enter the goal region and stay within it for a dwell time, within a fixed mission time. Arrival is judged on the executed trajectory, not on the reference.
+\item \textbf{Attitude envelope.} The pitch reference is limited, and the measured pitch must stay inside a wider acceptance limit; exceeding it fails the run even if the vehicle arrives.
+\item \textbf{Tracking.} The path-relative error must stay below an RMS bound and a maximum bound over the complete record.
+\item \textbf{Auditability.} Every run must leave a complete record from which the inputs, the commands, the applied thrusts and the resulting motion can be reconstructed, and failed runs must be retained rather than replaced.
+\end{itemize}
+
+The numerical values of these thresholds belong to the validation protocol and are fixed in Chapter 6. What matters here is that the requirements are properties of the executed trajectory and of the record, not of the planner's output.
+
+
+The scope is narrow by construction. Table 3.1 states what is inside it and what is not; the exclusions are not incidental, because each of them would change the model, the controller or the evidence standard.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Scope of the study}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Element & Inside the scope & Outside the scope \\
+\hline
+Map & Static rectangular obstacles, known a priori & Dynamic obstacles, unknown terrain, online mapping \\
+\hline
+Vehicle & One synthetic underactuated UUV & Multiple vehicles, identified hull, real vehicle \\
+\hline
+Motion & Longitudinal x--z transit & Three-dimensional planning, roll and yaw manoeuvres \\
+\hline
+Disturbance & None, or a uniform constant current & Waves, wind, shear, stratification, time-varying fields \\
+\hline
+State & Simulation ground truth & Sensing, estimation, communication delay \\
+\hline
+Evidence & Simulation records & Sea trials, sim-to-real transfer \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\section{Frames, states and model assumptions}
+
+
+The planning plane is a world frame in the ENU convention: the horizontal axis points forward (east) and the vertical axis points up, in metres. The vehicle frame is FRD: the x axis forward, the y axis to the right and the z axis down. Pitch is positive nose-up in both frames, and the pitch rate is positive in the same sense. The longitudinal state is the six-tuple (x, z, $\theta$, u, w, q): horizontal and vertical position, pitch, surge and heave velocities in the body frame, and pitch rate. Heave is kept as a dynamic variable rather than eliminated, because the vehicle has no direct heave actuator and the heave motion is what the pitch--surge coupling produces.
+
+
+The two frames are connected by fixed transformations, collected in Table 3.2. The vertical offset of twenty metres is a constant translation that places the planning plane inside the Gazebo world; it carries no dynamics. Depth is measured downward from the Gazebo origin and equals twenty minus the planning height, so a planning height of --10 m corresponds to 30 m of depth. The current is defined in the inertial frame and is rotated into the body frame at every step, so its body-frame components change with pitch even when the inertial vector is constant; treating those components as constants is an error that the implementation explicitly avoids.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Frames and unit conventions at the interfaces}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Quantity & Planning frame & Gazebo ENU & Solver NED / body FRD & Conversion \\
+\hline
+Horizontal position & x\_p [m], east & Gazebo x = x\_p & solver E = y = x\_p; solver N = x = 0 in the longitudinal plane & axis mapping \\
+\hline
+Vertical position & z\_p [m], up & z = z\_p -- 20 & D = 20 -- z\_p & fixed 20 m offset \\
+\hline
+Depth & --- & --z & D & d = 20 -- z\_p \\
+\hline
+Pitch & $\theta$ [rad], nose-up + & $\theta$ & $\theta$, nose-up + & same sign \\
+\hline
+Pitch rate & q [rad/s] & q & q & same sign \\
+\hline
+Current & (v\_x, v\_z) [m/s], z up & --- & (v\_N, v\_E, v\_D) = (0, v\_x, --v\_z) & east and down components \\
+\hline
+Body current & --- & --- & u\_c, w\_c & rotation by pitch \\
+\hline
+Relative velocity & --- & --- & u\_r, w\_r & body velocity minus body current \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+Two modelling decisions are stated here because they recur in every later chapter. First, the state is the true state of the simulator: no estimator, no sensor model and no delay sit between the solver and the controller. This is a deliberate simplification, and it means that a failure in a run can be attributed to planning, guidance, control or actuation, but not to estimation. Second, the model is a six-degree-of-freedom model: the longitudinal equations used for design and analysis are a projection of that model, not a replacement for it, and the solver integrates all six degrees of freedom throughout.
+
+
+The assumptions under which the results hold are the following.
+
+
+\begin{enumerate}
+\item The map is static, known in advance, and made of rectangular obstacles; no dynamic obstacle appears during a run.
+\item The current is spatially uniform and constant in time; there are no waves, no wind, no shear and no vertical stratification.
+\item The state feedback is the simulation ground truth; there is no perception, estimation or communication delay.
+\item The pitch reference is limited, and a measured pitch beyond the acceptance limit is treated as an envelope failure.
+\item The thrusters are ideal force sources: no rotor dynamics, no deadband and no lag, with a hard limit of $\pm$15 N per thruster.
+\end{enumerate}
+
+Three model layers coexist in the system, and confusing them is the most likely source of over-claiming. Table 3.3 states what each layer is for. The six-degree-of-freedom model integrated by the solver produces the motion that is accepted; the longitudinal reference implementation exists to design and to interpret, and to provide an independent check of the same longitudinal block; the Python backend exists so that the full case matrix can be run deterministically before the real backend is allowed to start. The three share the same mass, inertia, added mass, damping, restoring coefficient, thrust limits and time step; what differs is the numerical environment, not the parameters.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Model layers and their roles}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Layer & Implementation & Role & Evidence \\
+\hline
+Six-degree-of-freedom model & xdyn, through LOTUSim & Integrates the motion used for acceptance & Real-backend matrix \\
+\hline
+Longitudinal reference & Python, independent implementation & Design, interpretation, independent check & Cross-checks against the solver \\
+\hline
+Python three-degree-of-freedom backend & Python, RK4 & Fast deterministic reference runs & Python reference matrix \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\section{UUV dynamics and numerical model}
+
+
+The longitudinal model consists of three force and moment balances and three kinematic relations. The balances do not share a single inertia: the surge balance uses the rigid-body mass plus the surge added mass, the heave balance uses the mass plus the heave added mass, and the pitch balance uses the rigid-body pitch inertia plus the pitch added mass. This distinction matters because the three added masses differ by more than a factor of three in the configuration used here, and a common inertia would misstate both the surge response and the pitch response.
+
+
+The hydrodynamic terms include linear and quadratic damping and added-mass coupling between surge and heave. The restoring moment is a prescribed synthetic term, not a coefficient identified from a measured centre-of-buoyancy offset. With the values of Table 3.4, the added-mass coupling contributes +3uw to the no-current pitch balance. Omitting it would remove this velocity-coupled moment from the reference model; the thrusters and restoring term can still produce a pitch moment.
+
+
+Let $\eta=(x,z,\theta)^\mathsf{T}$, $\nu=(u,w,q)^\mathsf{T}$, and $\nu_r=\nu-\nu_c$, with $\nu_c=(u_c,w_c,0)^\mathsf{T}$. In the planning plane the kinematics are
+
+
+\begin{equation}
+\dot x=u\cos\theta+w\sin\theta,\qquad
+\dot z=u\sin\theta-w\cos\theta,\qquad
+\dot\theta=q.
+\end{equation}
+
+
+The longitudinal reference dynamics used by the Python backend can be written without treating current as an independent forcing:
+
+
+\begin{equation}
+\label{eq:dynamics}
+(M_{RB}+M_A)\dot\nu=\tau-C_{RB}(\nu)\nu-C_A(\nu_r)\nu_r-D(\nu_r)\nu_r-g(\theta)+M_A\dot\nu_c.
+\end{equation}
+
+
+Here $M_{RB}=\operatorname{diag}(m,m,I_y)$, $M_A=\operatorname{diag}(A_u,A_w,A_q)$, $\tau=(X,0,M)^\mathsf{T}$, $g(\theta)=(0,0,k_\theta\sin\theta)^\mathsf{T}$, and $D(\nu_r)\nu_r$ denotes the stated linear and quadratic damping. The reference implementation uses
+
+
+\begin{equation}
+C_{RB}(\nu)=\begin{bmatrix}0&mq&0\\-mq&0&0\\0&0&0\end{bmatrix},\quad
+C_A(\nu_r)=\begin{bmatrix}0&0&A_w w_r\\0&0&-A_u u_r\\-A_w w_r&A_u u_r&0\end{bmatrix}.
+\end{equation}
+
+
+For zero current, (3.2) expands to
+
+
+\begin{equation}
+\begin{aligned}
+(m+A_u)\dot u&=X-(m+A_w)wq-4u-|u|u,\\
+(m+A_w)\dot w&=(m+A_u)uq-6w-1.5|w|w,\\
+(I_y+A_q)\dot q&=M+(A_w-A_u)uw-3q-0.5|q|q-k_\theta\sin\theta.
+\end{aligned}
+\end{equation}
+
+
+Thus the effective inertias are 25 kg, 28 kg, and 10 kg $\mathrm{m}^2$ respectively. In particular, $A_w-A_u=8-5=3$, giving the $+3uw$ term. These scalar equations describe the no-current longitudinal reference; the solver retains its full six-degree-of-freedom state.
+
+
+Relative to the zero-current equation, the current-dependent increment is
+
+
+\begin{equation}
+\label{eq:current-increment}
+\Delta\tau_c=-C_A(\nu_r)\nu_r+C_A(\nu)\nu-D(\nu_r)\nu_r+D(\nu)\nu+M_A\dot\nu_c.
+\end{equation}
+
+
+This is an analytical decomposition of the reference equation, not an additional force applied after the hydrodynamic model. It depends on the state, even for an inertially constant current. At F0 it vanishes identically in the equation; agreement of numerical records is checked with stated tolerances rather than assumed to be byte-for-byte equality.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Longitudinal parameters of the synthetic vehicle}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Quantity & Value & Unit \\
+\hline
+Rigid-body inertia & diag(20, 20, 8) & kg, kg, kg$\cdot$$\mathrm{m}^2$ \\
+\hline
+Added mass & diag(5, 8, 2) & kg, kg, kg$\cdot$$\mathrm{m}^2$ \\
+\hline
+Linear damping & diag(4, 6, 3) & N/(m/s), N/(m/s), Nm/(rad/s) \\
+\hline
+Quadratic damping & diag(1, 1.5, 0.5) & N/(m/s)$^2$, N/(m/s)$^2$, Nm/(rad/s)$^2$ \\
+\hline
+Prescribed pitch restoring moment & $-6\sin\theta$ & Nm \\
+\hline
+Integration & RK4, $\Delta t=0.05$ & s \\
+\hline
+Verification steps & 0.025 and 0.0125 & s \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+The table is a projection. The configuration loaded by the solver is six-degree-of-freedom, with diagonal rigid-body inertia, added-mass and damping matrices. The remaining diagonal entries and the full actuator geometry belong in Appendix A. The velocity-dependent Coriolis terms provide coupling; they are not off-diagonal entries of the specified mass or damping matrices.
+
+
+The values are synthetic and chosen to be interpretable, not identified from a hull. In particular, the restoring coefficient is prescribed directly rather than derived from measured hydrostatics. The model supports statements about this configured system; it does not support predictions for a particular physical vehicle.
+
+
+The equations are integrated with a fixed-step fourth-order Runge--Kutta scheme at 0.05 s, which is also the control period. No variable-step integrator is used, because the sequence of state and command records has to be uniform in time for the replay and continuity checks of \S{}3.6. Two shorter steps, 0.025 s and 0.0125 s, are used only for the step-refinement check described in Chapter 6; they are not used to produce any accepted result. The thrusters are modelled as ideal force sources, so the applied force is the commanded force after allocation, with no first-order lag.
+
+
+\section{Actuation and underactuation}
+
+
+The vehicle has two reversible axial thrusters at the same longitudinal station, one above and one below the centre line, both pointing along the positive body x axis. Each thruster is limited to $\pm$15 N. Their forces map to the generalized force as follows.
+
+
+\[
+\begin{bmatrix}X\\Z\\M\end{bmatrix}
+=\underbrace{\begin{bmatrix}1&1\\0&0\\-0.25&0.25\end{bmatrix}}_{B}
+\begin{bmatrix}T_u\\T_l\end{bmatrix},\qquad |T_u|,|T_l|\leq15\,{\rm N}.
+\]
+
+
+The configuration matrix, with rows for surge force, heave force and pitch moment, is $B$. Its rank is two. The image of the matrix spans surge force and pitch moment and contains no heave force, so the vehicle is underactuated in the precise sense that the set of generalized forces it can produce is a two-dimensional subspace of the three-dimensional space of longitudinal forces and moments. The underactuation comes from the absence of a direct heave channel, not from a controller that chooses not to use an available actuator. The distinction is not semantic: a vehicle with a heave thruster that is left unused could use it in an emergency, whereas this vehicle cannot.
+
+
+Because the map from the two thruster forces to surge force and pitch moment is square and invertible, the allocation is a direct inversion:
+
+
+\[
+T_u=\frac{X-4M}{2},\qquad T_l=\frac{X+4M}{2},\qquad
+|X|+4|M|\leq30.
+\]
+
+
+The inequality is the image of the per-thruster limits under this inversion, and it defines the feasible set: a diamond in the force--moment plane whose extreme points are $\pm$30 N of pure surge and $\pm$7.5 N$\cdot$m of pure moment. The two extremes cannot be attained simultaneously; on the boundary at least one thruster is at its limit, and the other is fixed by the balance between the requested force and the requested moment.
+
+
+When a request falls outside the diamond, the implementation does not clip the two thrusters independently. It computes the unclipped pair, forms the scale factor $\alpha=\min\{1,15/\max(|T_u|,|T_l|)\}$, and multiplies both by $\alpha$. Scaling both by the same factor preserves the direction of the requested force--moment vector and only shortens it, which is the behaviour the controller expects; independent clipping would rotate the vector and change the intent. The requested pair, the allocated pair, the applied pair and $\alpha$ are all logged for every control step.
+
+
+The controller's anti-windup uses the applied generalized force rather than the requested one. This is the point where the allocation and the controller interact: if the controller integrated the request while the vehicle delivered the scaled value, the integral state would grow during saturation and the loop would recover late. Feeding back the applied value closes that gap without changing the nominal controller. The scheme has no redundancy to exploit --- with two thrusters and two requests there is nothing to redistribute --- so the allocation is deliberately simple. Its interface contract is summarised in Table 3.5, and its use inside the control loop is described in Chapter 4.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Actuator and allocation contract}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Item & Definition \\
+\hline
+Thrusters & Two reversible axial, at (0, 0, ∓0.25) m, along +x \\
+\hline
+Limits & $\pm$15 N per thruster \\
+\hline
+Mapping & X = T\_u + T\_l; Z = 0; M = 0.25 (T\_l -- T\_u) \\
+\hline
+Configuration matrix & [[1, 1], [0, 0], [--0.25, 0.25]], rank 2 \\
+\hline
+Feasible set & |X| + 4|M| $\leq$ 30 \\
+\hline
+Extremes & 30 N surge, 7.5 N$\cdot$m moment, not simultaneous \\
+\hline
+Allocation & T\_u = (X -- 4M)/2; T\_l = (X + 4M)/2 \\
+\hline
+Saturation & Uniform scale $\alpha$ = min(1, 15 / max(|T\_u|, |T\_l|)) \\
+\hline
+Logged per step & Requested, allocated, applied, $\alpha$ \\
+\hline
+Anti-windup input & Applied generalized force \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\section{Current representation}
+
+
+The current is defined in the inertial frame as a horizontal and a vertical component in metres per second. It enters the model only through the relative velocity between the vehicle and the water, never as a direct displacement of the trajectory. This is the modelling choice that makes the constant-current experiments interpretable: the vehicle is not translated by the current, the hydrodynamic forces are computed from the motion of the water relative to the hull, and a constant current therefore appears as a bias in the force balance rather than as a moving frame.
+
+
+In the longitudinal reference, the body-frame current follows the same rotation as the velocity transformation:
+
+
+\begin{equation}
+\begin{bmatrix}u_c\\w_c\end{bmatrix}
+=\begin{bmatrix}\cos\theta&\sin\theta\\\sin\theta&-\cos\theta\end{bmatrix}
+\begin{bmatrix}v_x\\v_z\end{bmatrix},\qquad
+\begin{bmatrix}\dot u_c\\\dot w_c\end{bmatrix}
+=\begin{bmatrix}-q w_c\\q u_c\end{bmatrix}.
+\end{equation}
+
+
+The solver uses the corresponding full-attitude transformation. The body-frame components therefore change as the vehicle pitches, even when the inertial vector is constant.
+
+
+Three current levels are used, listed in Table 3.6. They are the only environmental variable inside a scene: the same scene, the same initial states and the same controller parameters are used at every level, and the levels are not tuned separately. The zero level is the baseline against which the other two are compared, and the two non-zero levels differ in direction rather than in magnitude, so that a directional effect cannot be confused with a magnitude effect.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Current levels}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Level & (v\_x, v\_z) [m/s] & Direction & Role \\
+\hline
+F0 & (0, 0) & None & Baseline \\
+\hline
+F1 & (--0.05, 0) & Horizontal, against the transit & Horizontal bias \\
+\hline
+F2 & (0, +0.05) & Vertical, upward & Vertical bias \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+The prescribed-current model is limited to the assumptions of \S{}3.2: a current that is constant and spatially uniform. A measured, time-varying series violates the first of these, and its use in this thesis is therefore a separate, descriptive demonstration rather than part of the formal matrix. Within the formal matrix, the three levels test whether the loop rejects a constant bias, not whether it survives a realistic current field.
+
+
+\section{System architecture and data contracts}
+
+
+The system is assembled from four kinds of component: the mission and planning code, the controller and allocator, the dynamics solver, and the simulator that hosts the world. They exchange data over three transports, listed in Table 3.7. The choice of transport is not stylistic. The Python components share a process and a type system, so they exchange objects directly. The Gazebo plugin accepts only ROS messages, so the display path uses ROS 2 topics. The solver exposes only a WebSocket server, so the command and state path goes through a gateway that reads and writes JSON lines; the file in the middle decouples the controller's clock from the solver's clock, which is what allows a run to be replayed.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Transports}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Transport & Connects & Why it is used \\
+\hline
+Python protocol, in process & Mission, planner, controller, physics & No serialisation, statically checkable \\
+\hline
+ROS 2 topics, DDS & Trial process and the LOTUSim/Gazebo plugin & The plugin only accepts ROS messages \\
+\hline
+JSONL files and WebSocket & Trial process, gateway, xdyn & The solver only offers a WebSocket server; the file decouples timing \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\input{figures/system_data_flow}
+
+
+\subsection{Data flow}
+
+
+A control step proceeds as follows. The controller computes a surge force and a pitch moment, publishes them on the vehicle command topic for the visualisation path, and appends them to the command file as a record with a sequence number, a timestamp and the two generalized forces. The gateway reads the file incrementally and admits a record only if the sequence number is strictly increasing and the timestamp does not go backwards; a partially written line is not committed, and the read offset is not advanced, so the next attempt sees the same bytes. The simulator's request for the next step carries its current state; the request is accepted only if the step is exactly 0.05 s, there is one vessel, and the time is contiguous with the previous step, and the state itself is checked for continuity against the previous state before it is used.
+
+
+If the command is fresh, the gateway forwards the allocated thrusts to the solver; if it is not, both thrusters are forced to zero and the step is recorded as one in which no command was applied. The solver's reply is checked for the expected time, for a unit quaternion, and for a depth, speed and angular rate inside the bench envelope. The accepted reply is written to the transaction log in full and to a compact state log, and is passed back to the simulator unchanged, byte for byte, so that the simulator and the record cannot diverge.
+
+
+\subsection{Interface contracts}
+
+
+The interface invariants are collected in Table 3.8. They are stated as contracts because each of them corresponds to a failure that the architecture is designed to make visible rather than silent.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Interface invariants and the action taken when they are violated}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Interface & Invariant & Action on violation \\
+\hline
+Command file & Sequence strictly increasing; timestamp non-decreasing; complete lines only & Line not committed; offset not advanced \\
+\hline
+Simulator request & Step exactly 0.05 s; one vessel; time contiguous & Request rejected; run fails \\
+\hline
+State feedback & State change within 1e-5; quaternion product with the previous one within tolerance & State rejected as discontinuous \\
+\hline
+Applied command & Command age no more than one step & Both thrusters forced to zero \\
+\hline
+Solver reply & Time equal to start plus one step; quaternion norm within 1e-3 & Reply rejected \\
+\hline
+Bench envelope & Depth 15--45 m; speed at most 1.5 m/s; angular rate at most 0.8 rad/s & Reply rejected \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\subsection{Integrity checks}
+
+
+These checks exist because each of them protects a different claim, and conflating them is how a system ends up with evidence that looks complete but proves nothing. Table 3.9 separates the three concerns. A fresh command protects the vehicle: a stale but syntactically valid command would be executed as if it were current. A continuous state protects the closed loop: a state that has been reset, replaced or replayed would make the recorded trajectory describe a different run from the one that was controlled. An intact record protects the claim: without it, the numbers in a results table can no longer be traced to a run.
+
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Three integrity checks and what each protects}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Check & Protects & Failure mode it excludes \\
+\hline
+Command freshness & The vehicle & Stale-but-valid command \\
+\hline
+State continuity & The closed loop & Reset, replacement or replay of the state \\
+\hline
+Evidence integrity & The claim & Post-hoc editing or incomplete records \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\subsection{Gate placement}
+
+
+The gate is the component that turns these checks into an admission decision, and its place in the architecture is between the frozen artefacts and the real backend. Four operations define it: sealing, which compresses source, configuration, runtime and the evidence index into one release hash; evaluation and guarding, which decide before each launch whether the real backend may start; record binding, which ties a finished record to that release; and analysis, which audits the raw record afterwards. The hash chain, the three probes and the per-file audit are part of the validation protocol and are described in Chapter 6. Chapter 3 states only where the gate sits and what it is for, because the architecture has to be readable without the audit details.
+
+
+Two consequences of this design are worth stating. The records are written by the process that also makes the decisions, so they are not independent evidence of correctness; they are evidence of what happened, and the gate's job is to make the record's provenance checkable. And the visualisation path is not the motion path: the Gazebo pose is a rendering of the solver state, so a run that looks correct in the scene but fails the record checks is a failed run.
+
+
+Chapter 4 takes these definitions as given and specifies the guidance, control and allocation computations that produce the commands described here.
+
+
+

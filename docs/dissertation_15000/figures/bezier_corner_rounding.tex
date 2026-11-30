@@ -1,0 +1,74 @@
+% Single-column, portrait-page figure. Geometry is equal-scale within each panel.
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  old/.style={gray!70,dashed,line width=0.5pt},
+  curve/.style={blue!70!black,line width=1.2pt},
+  control/.style={black!65,densely dotted,line width=0.5pt}]
+  % Main panel: A--B--C and its quadratic replacement.
+  \coordinate (A) at (0.65,0.65);
+  \coordinate (B) at (4.05,2.35);
+  \coordinate (C) at (7.45,0.65);
+  \coordinate (E) at (2.55,1.60);
+  \coordinate (F) at (5.55,1.60);
+  \draw[gray!60,dashed,rounded corners=5pt,line width=0.8pt]
+      (0.22,0.20) rectangle (8.25,2.82);
+  \node[anchor=west,fill=white,inner sep=1pt] at (0.36,2.72)
+      {local validation window};
+  \draw[old] (A)--(B)--(C);
+  \draw[control] (E)--(B)--(F);
+  % Draw the 30 straight chords actually validated by the implementation.
+  \foreach \j in {1,...,30} {
+    \pgfmathsetmacro{\ta}{(\j-1)/30}
+    \pgfmathsetmacro{\tb}{\j/30}
+    \pgfmathsetmacro{\xa}{(1-\ta)^2*2.55+2*(1-\ta)*\ta*4.05+\ta^2*5.55}
+    \pgfmathsetmacro{\za}{(1-\ta)^2*1.60+2*(1-\ta)*\ta*2.35+\ta^2*1.60}
+    \pgfmathsetmacro{\xb}{(1-\tb)^2*2.55+2*(1-\tb)*\tb*4.05+\tb^2*5.55}
+    \pgfmathsetmacro{\zb}{(1-\tb)^2*1.60+2*(1-\tb)*\tb*2.35+\tb^2*1.60}
+    \draw[curve] (\xa,\za)--(\xb,\zb);
+  }
+  % Display every third of the 31 evaluated points to keep the diagram legible.
+  \foreach \j in {0,3,...,30} {
+    \pgfmathsetmacro{\t}{\j/30}
+    \pgfmathsetmacro{\xx}{(1-\t)^2*2.55+2*(1-\t)*\t*4.05+\t^2*5.55}
+    \pgfmathsetmacro{\zz}{(1-\t)^2*1.60+2*(1-\t)*\t*2.35+\t^2*1.60}
+    \fill[blue!70!black] (\xx,\zz) circle[radius=0.025cm];
+  }
+  \fill (A) circle[radius=0.035cm] node[below left] {$A$};
+  \fill (B) circle[radius=0.035cm] node[above] {$B$};
+  \fill (C) circle[radius=0.035cm] node[below right] {$C$};
+  \fill (E) circle[radius=0.035cm] node[below] {$E$};
+  \fill (F) circle[radius=0.035cm] node[below] {$F$};
+  \node[anchor=west] at (4.18,2.48) {control point};
+  \node[blue!70!black] at (4.02,1.86) {$Q(t)$};
+  \node[blue!70!black] at (4.03,1.15) {31 samples ($j=0,\ldots,30$)};
+  \draw[{Latex[length=1.5mm]}-{Latex[length=1.5mm]},thin]
+      (2.63,1.77)--(3.73,2.32) node[midway,above] {$d$};
+  \draw[{Latex[length=1.5mm]}-{Latex[length=1.5mm]},thin]
+      (4.37,2.30)--(5.47,1.77) node[midway,above] {$d$};
+  \node[anchor=west] at (0.38,0.34)
+      {previous emitted point $\rightarrow$ chords $\rightarrow C$};
+
+  % S4/C inset. The inset is schematic but uses equal x and z scale.
+  \begin{scope}[xshift=8.65cm,yshift=0.15cm]
+    \draw[gray!60,rounded corners=4pt] (-0.15,-0.06) rectangle (4.48,2.67);
+    \node[anchor=west] at (0.03,2.48) {S4/C trim retries};
+    \coordinate (a) at (0.15,0.25);
+    \coordinate (b) at (2.18,2.04);
+    \coordinate (c) at (4.20,0.25);
+    \draw[old] (a)--(b)--(c);
+    \foreach \s/\color in {1/blue!75!black,0.5/teal!75!black,0.25/orange!80!black,0.125/red!70!black} {
+      \pgfmathsetmacro{\ex}{2.18-1.25*\s}
+      \pgfmathsetmacro{\ez}{2.04-1.10*\s}
+      \pgfmathsetmacro{\fx}{2.18+1.25*\s}
+      \pgfmathsetmacro{\fz}{2.04-1.10*\s}
+      \draw[\color,line width=0.75pt] (\ex,\ez) .. controls (b) .. (\fx,\fz);
+    }
+    \fill (b) circle[radius=0.025cm] node[above] {$B$};
+    \node[anchor=west] at (0.04,0.52) {$s=1,\;1/2,\;1/4,\;1/8$};
+    \node[anchor=west] at (0.04,0.18) {first valid accepted; else keep $B$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Quadratic B\'{e}zier corner rounding used by the S1--S3 builder and S4/C. The corner $B$ is the control point, while $E$ and $F$ are trimmed by distance $d$ along the original legs. The dashed window represents validation of the connector, sampled curve chords and connector to $C$ at the planning clearance. S4/C retries smaller trim factors and retains $B$ when none passes. The diagram illustrates geometry, not a measured obstacle configuration.}
+\label{fig:bezier-corner-rounding}
+\end{figure}

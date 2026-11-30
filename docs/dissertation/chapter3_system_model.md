@@ -16,7 +16,7 @@ Five requirements follow, and each is stated so that it can fail.
 - **Tracking.** The path-relative error must stay below an RMS bound and a maximum bound over the complete record.
 - **Auditability.** Every run must leave a complete record from which the inputs, the commands, the applied thrusts and the resulting motion can be reconstructed, and failed runs must be retained rather than replaced.
 
-The numerical values of these thresholds belong to the validation protocol and are fixed in Chapter 6. What matters here is that the requirements are properties of the executed trajectory and of the record, not of the planner's output.
+The numerical values of these thresholds belong to the validation protocol and are fixed in Chapter 5. What matters here is that the requirements are properties of the executed trajectory and of the record, not of the planner's output.
 
 The scope is narrow by construction. Table 3.1 states what is inside it and what is not; the exclusions are not incidental, because each of them would change the model, the controller or the evidence standard.
 
@@ -41,12 +41,12 @@ The two frames are connected by fixed transformations, collected in Table 3.2. T
 
 | Quantity | Planning frame | Gazebo ENU | Solver NED / body FRD | Conversion |
 |---|---|---|---|---|
-| Horizontal position | x_p [m] | x = x_p | N = x_p | identity |
+| Horizontal position | x_p [m], east | Gazebo x = x_p | solver E = y = x_p; solver N = x = 0 in the longitudinal plane | axis mapping |
 | Vertical position | z_p [m], up | z = z_p − 20 | D = 20 − z_p | fixed 20 m offset |
 | Depth | — | −z | D | d = 20 − z_p |
 | Pitch | θ [rad], nose-up + | θ | θ, nose-up + | same sign |
 | Pitch rate | q [rad/s] | q | q | same sign |
-| Current | (v_x, v_z) [m/s], z up | — | (v_N, v_D) = (v_x, −v_z) | sign flip on the vertical component |
+| Current | (v_x, v_z) [m/s], z up | — | (v_N, v_E, v_D) = (0, v_x, −v_z) | east and down components |
 | Body current | — | — | u_c, w_c | rotation by pitch |
 | Relative velocity | — | — | u_r, w_r | body velocity minus body current |
 
@@ -74,11 +74,48 @@ Three model layers coexist in the system, and confusing them is the most likely 
 
 The longitudinal model consists of three force and moment balances and three kinematic relations. The balances do not share a single inertia: the surge balance uses the rigid-body mass plus the surge added mass, the heave balance uses the mass plus the heave added mass, and the pitch balance uses the rigid-body pitch inertia plus the pitch added mass. This distinction matters because the three added masses differ by more than a factor of three in the configuration used here, and a common inertia would misstate both the surge response and the pitch response.
 
-The hydrodynamic terms collect linear and quadratic damping, the restoring moment due to the offset between the centre of gravity and the centre of buoyancy, and the added-mass coupling between surge and heave. The coupling term is proportional to the difference between the surge and heave added masses multiplied by the product of surge and heave velocities. With the values of Table 3.4 the coefficient of that product is +3, and it is the only term that turns a simultaneous surge and heave motion into a pitching moment. Dropping it would make a vehicle moving diagonally produce no pitch, which is physically wrong and would silently remove the mechanism by which depth changes are generated.
+The hydrodynamic terms include linear and quadratic damping and added-mass coupling between surge and heave. The restoring moment is a prescribed synthetic term, not a coefficient identified from a measured centre-of-buoyancy offset. With the values of Table 3.4, the added-mass coupling contributes +3uw to the no-current pitch balance. Omitting it would remove this velocity-coupled moment from the reference model; the thrusters and restoring term can still produce a pitch moment.
 
-> **[Placeholder — Equations (3.1)–(3.6). The kinematics relate the planning-plane velocity to surge, heave and pitch; the balances relate surge force, heave force and pitch moment to the hydrodynamic terms, the restoring moment and the actuator inputs.]**
+Let $\eta=(x,z,\theta)^\mathsf{T}$, $\nu=(u,w,q)^\mathsf{T}$, and $\nu_r=\nu-\nu_c$, with $\nu_c=(u_c,w_c,0)^\mathsf{T}$. In the planning plane the kinematics are
 
-The right-hand sides also contain perturbation terms that are not external disturbances in the usual sense. They collect the change in the Coriolis, centripetal and damping forces when the relative velocity replaces the body velocity, together with the added-mass reaction to the acceleration of the current. They are therefore functions of the state and of time, not bounded exogenous inputs, and they vanish identically when the current is zero. This has two consequences that later chapters rely on. The zero-current case must reproduce the no-current baseline exactly, and any difference is an implementation error rather than a modelling effect. And a robustness argument cannot treat these terms as an independent bounded disturbance, because their magnitude changes with the velocity and with the pitch rate.
+$$
+\dot x=u\cos\theta+w\sin\theta,\qquad
+\dot z=u\sin\theta-w\cos\theta,\qquad
+\dot\theta=q. \tag{3.1}
+$$
+
+The longitudinal reference dynamics used by the Python backend can be written without treating current as an independent forcing:
+
+$$
+(M_{RB}+M_A)\dot\nu=\tau-C_{RB}(\nu)\nu-C_A(\nu_r)\nu_r-D(\nu_r)\nu_r-g(\theta)+M_A\dot\nu_c. \tag{3.2}
+$$
+
+Here $M_{RB}=\operatorname{diag}(m,m,I_y)$, $M_A=\operatorname{diag}(A_u,A_w,A_q)$, $\tau=(X,0,M)^\mathsf{T}$, $g(\theta)=(0,0,k_\theta\sin\theta)^\mathsf{T}$, and $D(\nu_r)\nu_r$ denotes the stated linear and quadratic damping. The reference implementation uses
+
+$$
+C_{RB}(\nu)=\begin{bmatrix}0&mq&0\\-mq&0&0\\0&0&0\end{bmatrix},\quad
+C_A(\nu_r)=\begin{bmatrix}0&0&A_w w_r\\0&0&-A_u u_r\\-A_w w_r&A_u u_r&0\end{bmatrix}. \tag{3.3}
+$$
+
+For zero current, (3.2) expands to
+
+$$
+\begin{aligned}
+(m+A_u)\dot u&=X-(m+A_w)wq-4u-|u|u,\\
+(m+A_w)\dot w&=(m+A_u)uq-6w-1.5|w|w,\\
+(I_y+A_q)\dot q&=M+(A_w-A_u)uw-3q-0.5|q|q-k_\theta\sin\theta.
+\end{aligned} \tag{3.4}
+$$
+
+Thus the effective inertias are 25 kg, 28 kg, and 10 kg m² respectively. In particular, $A_w-A_u=8-5=3$, giving the $+3uw$ term. These scalar equations describe the no-current longitudinal reference; the solver retains its full six-degree-of-freedom state.
+
+Relative to the zero-current equation, the current-dependent increment is
+
+$$
+\Delta\tau_c=-C_A(\nu_r)\nu_r+C_A(\nu)\nu-D(\nu_r)\nu_r+D(\nu)\nu+M_A\dot\nu_c. \tag{3.5}
+$$
+
+This is an analytical decomposition of the reference equation, not an additional force applied after the hydrodynamic model. It depends on the state, even for an inertially constant current. At F0 it vanishes identically in the equation; agreement of numerical records is checked with stated tolerances rather than assumed to be byte-for-byte equality.
 
 **Table 3.4.** Longitudinal parameters of the synthetic vehicle.
 
@@ -88,35 +125,34 @@ The right-hand sides also contain perturbation terms that are not external distu
 | Added mass | diag(5, 8, 2) | kg, kg, kg·m² |
 | Linear damping | diag(4, 6, 3) | N/(m/s), N/(m/s), Nm/(rad/s) |
 | Quadratic damping | diag(1, 1.5, 0.5) | N/(m/s)², N/(m/s)², Nm/(rad/s)² |
-| Pitch restoring | −6 sin θ | Nm |
+| Prescribed pitch restoring moment | −6 sin θ | Nm |
 | Integration | RK4, Δt = 0.05 | s |
 | Verification steps | 0.025 and 0.0125 | s |
 
-The table is a projection. The configuration actually loaded by the solver is a six-degree-of-freedom model with full matrices, and the three entries of each diagonal above are its surge, heave and pitch blocks. The remaining entries, the off-diagonal coupling, the roll and yaw blocks and the full actuator geometry are listed in Appendix A. A reader should not conclude from the table that the backend implements three degrees of freedom.
+The table is a projection. The configuration loaded by the solver is six-degree-of-freedom, with diagonal rigid-body inertia, added-mass and damping matrices. The remaining diagonal entries and the full actuator geometry belong in Appendix A. The velocity-dependent Coriolis terms provide coupling; they are not off-diagonal entries of the specified mass or damping matrices.
 
-The values are synthetic and chosen to be interpretable, not identified from a hull. The restoring coefficient, for instance, corresponds to a metacentric offset of about thirty millimetres for a twenty-kilogram neutrally buoyant body; it is a plausible magnitude, not a measurement. The model supports statements about the behaviour of this system under these parameters, and it does not support predictions for a particular vehicle.
+The values are synthetic and chosen to be interpretable, not identified from a hull. In particular, the restoring coefficient is prescribed directly rather than derived from measured hydrostatics. The model supports statements about this configured system; it does not support predictions for a particular physical vehicle.
 
-The equations are integrated with a fixed-step fourth-order Runge–Kutta scheme at 0.05 s, which is also the control period. No variable-step integrator is used, because the sequence of state and command records has to be uniform in time for the replay and continuity checks of §3.6. Two shorter steps, 0.025 s and 0.0125 s, are used only for the step-refinement check described in Chapter 6; they are not used to produce any accepted result. The thrusters are modelled as ideal force sources, so the applied force is the commanded force after allocation, with no first-order lag.
+The equations are integrated with a fixed-step fourth-order Runge–Kutta scheme at 0.05 s, which is also the control period. No variable-step integrator is used, because the sequence of state and command records has to be uniform in time for the replay and continuity checks of §3.6. Two shorter steps, 0.025 s and 0.0125 s, are used only for the step-refinement check described in Chapter 5; they are not used to produce any accepted result. The thrusters are modelled as ideal force sources, so the applied force is the commanded force after allocation, with no first-order lag.
 
 ## 3.4 Actuation and underactuation
 
 The vehicle has two reversible axial thrusters at the same longitudinal station, one above and one below the centre line, both pointing along the positive body x axis. Each thruster is limited to ±15 N. Their forces map to the generalized force as follows.
 
-```
-X = T_u + T_l
-Z = 0
-M = 0.25 (T_l − T_u)
-```
+$$
+\begin{bmatrix}X\\Z\\M\end{bmatrix}
+=\underbrace{\begin{bmatrix}1&1\\0&0\\-0.25&0.25\end{bmatrix}}_{B}
+\begin{bmatrix}T_u\\T_l\end{bmatrix},\qquad |T_u|,|T_l|\leq15\,{\rm N}.
+$$
 
 The configuration matrix, with rows for surge force, heave force and pitch moment, is `[[1, 1], [0, 0], [−0.25, 0.25]]`. Its rank is two. The image of the matrix spans surge force and pitch moment and contains no heave force, so the vehicle is underactuated in the precise sense that the set of generalized forces it can produce is a two-dimensional subspace of the three-dimensional space of longitudinal forces and moments. The underactuation comes from the absence of a direct heave channel, not from a controller that chooses not to use an available actuator. The distinction is not semantic: a vehicle with a heave thruster that is left unused could use it in an emergency, whereas this vehicle cannot.
 
 Because the map from the two thruster forces to surge force and pitch moment is square and invertible, the allocation is a direct inversion:
 
-```
-T_u = (X − 4M)/2
-T_l = (X + 4M)/2
-|X| + 4|M| ≤ 30
-```
+$$
+T_u=\frac{X-4M}{2},\qquad T_l=\frac{X+4M}{2},\qquad
+|X|+4|M|\leq30.
+$$
 
 The inequality is the image of the per-thruster limits under this inversion, and it defines the feasible set: a diamond in the force–moment plane whose extreme points are ±30 N of pure surge and ±7.5 N·m of pure moment. The two extremes cannot be attained simultaneously; on the boundary at least one thruster is at its limit, and the other is fixed by the balance between the requested force and the requested moment.
 
@@ -143,7 +179,17 @@ The controller's anti-windup uses the applied generalized force rather than the 
 
 The current is defined in the inertial frame as a horizontal and a vertical component in metres per second. It enters the model only through the relative velocity between the vehicle and the water, never as a direct displacement of the trajectory. This is the modelling choice that makes the constant-current experiments interpretable: the vehicle is not translated by the current, the hydrodynamic forces are computed from the motion of the water relative to the hull, and a constant current therefore appears as a bias in the force balance rather than as a moving frame.
 
-The body-frame components of the current are obtained by rotating the inertial vector by the vehicle's pitch angle, so they change as the vehicle pitches. A vehicle climbing into a horizontal current sees a different relative flow than the same vehicle at level attitude, and the pitch balance responds accordingly. The implementation recomputes the rotation every step and never stores body-frame current components as constants.
+In the longitudinal reference, the body-frame current follows the same rotation as the velocity transformation:
+
+$$
+\begin{bmatrix}u_c\\w_c\end{bmatrix}
+=\begin{bmatrix}\cos\theta&\sin\theta\\\sin\theta&-\cos\theta\end{bmatrix}
+\begin{bmatrix}v_x\\v_z\end{bmatrix},\qquad
+\begin{bmatrix}\dot u_c\\\dot w_c\end{bmatrix}
+=\begin{bmatrix}-q w_c\\q u_c\end{bmatrix}. \tag{3.6}
+$$
+
+The solver uses the corresponding full-attitude transformation. The body-frame components therefore change as the vehicle pitches, even when the inertial vector is constant.
 
 Three current levels are used, listed in Table 3.6. They are the only environmental variable inside a scene: the same scene, the same initial states and the same controller parameters are used at every level, and the levels are not tuned separately. The zero level is the baseline against which the other two are compared, and the two non-zero levels differ in direction rather than in magnitude, so that a directional effect cannot be confused with a magnitude effect.
 
@@ -155,7 +201,7 @@ Three current levels are used, listed in Table 3.6. They are the only environmen
 | F1 | (−0.05, 0) | Horizontal, against the transit | Horizontal bias |
 | F2 | (0, +0.05) | Vertical, upward | Vertical bias |
 
-The model is exact only under the assumptions of §3.2: a current that is constant, irrotational and spatially uniform. A measured, time-varying series violates the first of these, and its use in this thesis is therefore a separate, descriptive demonstration rather than part of the formal matrix. Within the formal matrix, the three levels test whether the loop rejects a constant bias, not whether it survives a realistic current field.
+The prescribed-current model is limited to the assumptions of §3.2: a current that is constant and spatially uniform. A measured, time-varying series violates the first of these, and its use in this thesis is therefore a separate, descriptive demonstration rather than part of the formal matrix. Within the formal matrix, the three levels test whether the loop rejects a constant bias, not whether it survives a realistic current field.
 
 ## 3.6 System architecture and data contracts
 
@@ -169,7 +215,7 @@ The system is assembled from four kinds of component: the mission and planning c
 | ROS 2 topics, DDS | Trial process and the LOTUSim/Gazebo plugin | The plugin only accepts ROS messages |
 | JSONL files and WebSocket | Trial process, gateway, xdyn | The solver only offers a WebSocket server; the file decouples timing |
 
-> **[Placeholder — Figure 3.1: system architecture and data flow. Flowchart prepared by the author; to be inserted here.]**
+**Figure 3.1.** Portrait system architecture and closed-loop data flow; LaTeX source: `figures/system_data_flow.tex`.
 
 ### 3.6.1 Data flow
 
@@ -206,7 +252,7 @@ These checks exist because each of them protects a different claim, and conflati
 
 ### 3.6.4 Gate placement
 
-The gate is the component that turns these checks into an admission decision, and its place in the architecture is between the frozen artefacts and the real backend. Four operations define it: sealing, which compresses source, configuration, runtime and the evidence index into one release hash; evaluation and guarding, which decide before each launch whether the real backend may start; record binding, which ties a finished record to that release; and analysis, which audits the raw record afterwards. The hash chain, the three probes and the per-file audit are part of the validation protocol and are described in Chapter 6. Chapter 3 states only where the gate sits and what it is for, because the architecture has to be readable without the audit details.
+The gate is the component that turns these checks into an admission decision, and its place in the architecture is between the frozen artefacts and the real backend. Four operations define it: sealing, which compresses source, configuration, runtime and the evidence index into one release hash; evaluation and guarding, which decide before each launch whether the real backend may start; record binding, which ties a finished record to that release; and analysis, which audits the raw record afterwards. The hash chain, the three probes and the per-file audit are part of the validation protocol and are described in Chapter 5. Chapter 3 states only where the gate sits and what it is for, because the architecture has to be readable without the audit details.
 
 Two consequences of this design are worth stating. The records are written by the process that also makes the decisions, so they are not independent evidence of correctness; they are evidence of what happened, and the gate's job is to make the record's provenance checkable. And the visualisation path is not the motion path: the Gazebo pose is a rendering of the solver state, so a run that looks correct in the scene but fails the record checks is a failed run.
 

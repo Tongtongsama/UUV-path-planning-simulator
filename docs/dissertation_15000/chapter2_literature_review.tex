@@ -1,0 +1,78 @@
+% Chapter 2 for inclusion in the dissertation main file.
+% Requires amsmath and natbib; compile with the project bibliography.
+% Set page layout and typography in main.tex. Confirm school-specific word limits separately.
+\chapter{Literature Review}
+\label{chap:literature-review}
+
+Chapter~\ref{chap:introduction} defines the study's task, questions, and contributions. This chapter examines the theoretical and methodological foundations of its simulation system, proceeding from vehicle dynamics to route construction, closed-loop execution, and assessment of simulation evidence. It distinguishes the capabilities reported in prior work from those implemented and evaluated here.
+
+\section{Task Context and Scope of Underwater Navigation}
+\label{sec:lr-scope}
+
+The task boundary established in Chapter~\ref{chap:introduction} places localisation and map acquisition upstream of the work evaluated here. Underwater localisation has its own sensing and estimation limitations \citep{paull2014auv}. Planning with a given state and known obstacles can therefore be examined without attributing its results to a particular estimator. In the planning terminology of \citet{lavalle2006planning}, the map specifies obstacles and free space, while the start, goal, and cost define the route-search problem. The following sections examine what additional vehicle and implementation constraints arise when that route is executed.
+
+\section{UUV Dynamics and Underactuated Motion}
+\label{sec:lr-dynamics}
+
+A common starting point for marine vehicle modelling is the six-degree-of-freedom (6-DOF) body-fixed formulation \citep{fossen2011handbook,antonelli2018underwater}:
+\begin{align}
+\dot{\boldsymbol{\eta}} &= \mathbf{J}(\boldsymbol{\eta})\boldsymbol{\nu},
+\label{eq:lr-kinematics}\\
+\mathbf{M}\dot{\boldsymbol{\nu}}+\mathbf{C}(\boldsymbol{\nu})\boldsymbol{\nu}
++\mathbf{D}(\boldsymbol{\nu})\boldsymbol{\nu}+\mathbf{g}(\boldsymbol{\eta})
+&=\boldsymbol{\tau}.
+\label{eq:lr-dynamics}
+\end{align}
+Here $\boldsymbol{\eta}=[x,y,z,\phi,\theta,\psi]^{\mathsf T}$ is the position and orientation, $\boldsymbol{\nu}=[u,v,w,p,q,r]^{\mathsf T}$ is the body-fixed linear and angular velocity, and $\mathbf{J}$ transforms body-fixed velocities into pose rates. The inertia matrix is commonly decomposed as $\mathbf{M}=\mathbf{M}_{\mathrm{RB}}+\mathbf{M}_{\mathrm A}$, comprising rigid-body inertia and added mass. The matrix $\mathbf{C}$ collects Coriolis and centripetal terms associated with rigid-body and added-mass effects; $\mathbf{D}$ represents hydrodynamic damping; $\mathbf{g}$ represents hydrostatic restoring forces and moments; and $\boldsymbol{\tau}$ denotes applied generalised forces and moments. These terms define a modelling framework, not coefficients validated for a particular hull. The assumptions and numerical values of this study's synthetic model belong in Chapter~3.
+
+The task considered here lies in the longitudinal $x$--$z$ plane, for which surge, heave, and pitch are most relevant. Prior studies have used functional separation or vertical-plane formulations to study diving and path following \citep{healey1993multivariable,lapierre2007nonlinear}. Such a task restriction requires an explicit statement of its coupling assumptions. In this study, the mission and reference analysis focus on longitudinal motion, whereas the xdyn solver integrates a synthetic 6-DOF model. A longitudinal analysis therefore does not imply that the integrated dynamics have been replaced by a 3-DOF solver.
+
+Thruster placement determines which generalised forces can be applied \citep{antonelli2018underwater}. The two axial thrusters in this study generate surge force and pitch moment, but no direct heave force. Depth changes must consequently arise through pitch, forward motion, and the vehicle dynamics. Work on underactuated trajectory tracking and path following shows why a reference must be assessed relative to the vehicle's motion capabilities \citep{aguiar2007trajectory}. The particular thrust map, its rank, and its attainable force--moment set belong in Chapter~3.
+
+\section{Ocean Currents, Control Allocation, and Actuator Saturation}
+\label{sec:lr-actuation}
+
+Hydrodynamic forces depend on the motion of the hull relative to the surrounding water. For an appropriately specified uniform current, this motivates a relative-velocity description $\boldsymbol{\nu}_{r}=\boldsymbol{\nu}-\boldsymbol{\nu}_{c}$, with the current velocity transformed into the relevant body-fixed coordinates \citep{fossen2011handbook,antonelli2018underwater}. The precise acceleration and force terms depend on the model and the current assumptions; replacing $\boldsymbol{\nu}$ by $\boldsymbol{\nu}_{r}$ without checking those assumptions is insufficient for a general time-varying or spatially varying flow. The formal experiments in this study use prescribed uniform currents. Later exploratory time-series inputs are interpreted separately and do not represent a three-dimensional current field.
+
+The controller requests a surge force and pitch moment, which must be mapped to individual thruster commands. Control-allocation research describes this mapping and its attainable set when actuator magnitudes or rates are limited \citep{johansen2013control,fossen2006survey}. In the present two-input configuration, nominal allocation has a direct algebraic solution. Once either thruster reaches its bound, some requested force--moment pairs cannot be produced exactly. The particular direction-preserving scaling rule used here is a project design choice, specified and tested in the implementation chapter.
+
+Saturation also affects a controller with integral action: an integrator may continue to accumulate error while the requested input cannot be delivered. Anti-windup methods address this mismatch, although guarantees derived for other plant classes cannot be transferred to this nonlinear underactuated system without further analysis \citep{tarbouriech2009antiwindup}. An AUV implementation of PID control with anti-windup provides an application precedent \citep{kim2013variable}. In this study, the delivered rather than merely requested actuation is fed back to the controller; its effectiveness is evaluated experimentally.
+
+\section{A* Planning in a Known Static Environment}
+\label{sec:lr-astar}
+
+With the map available before execution, global planning can search a finite representation of free space for a route from the start to the goal \citep{lavalle2006planning}. A* orders search states by the accumulated path cost and an estimate of remaining cost \citep{hart1968formal,dechter1985generalized}. With appropriate graph costs and an admissible heuristic, it returns a minimum-cost solution on the searched graph. This statement concerns the chosen graph and cost function; it does not imply a globally optimal route in continuous space, nor minimum travel time, energy, or closed-loop tracking error.
+
+The implementation used in the separate S4 path-processing comparison searches a bounded $x$--$z$ grid with Euclidean edge costs, a distance-based lower bound to the goal region, valid start and goal connectors, and clearance checks on candidate segments. Finite expansion and grid-size budgets can terminate the search without a solution. Discretisation and obstacle inflation define a planning representation, whose clearance must be checked against the original geometry \citep{latombe1991robot}. Occupancy-grid research provides background for discrete environmental representations \citep{elfes1989using}; this study does not estimate probabilistic occupancy. Crucially, the formal S1--S3 acceptance routes were constructed from scene geometry rather than produced by this A* search. The A* optimality discussion therefore applies to the S4 comparison, not to those formal routes.
+
+\section{Path Shortcutting, Smoothing, and Executability}
+\label{sec:lr-postprocessing}
+
+Grid paths commonly contain unnecessary turns and detours. Shortcutting replaces a subpath with a direct segment when the replacement passes its collision and clearance checks \citep{geraerts2007creating}. Removing vertices may reduce route length, but the replacement segment can approach an obstacle more closely than the original route. Safety must therefore be checked after each proposed change. The safe-shortcut variant studied here follows this principle; its exact acceptance checks and deterministic settings are documented in the implementation chapter.
+
+Geometric smoothing addresses abrupt changes of direction. Continuous-curvature constructions illustrate why bounded curvature and smooth steering demand matter for motion with limited turning capability \citep{fraichard2004reeds}. Other constructions use parametric cubic B\'ezier segments and distinguish tangent continuity from curvature continuity \citep{yang2010analytical}. The project's corner-rounding operation is not an implementation of those cited algorithms and is not claimed to guarantee curvature continuity. Each modified segment is checked for clearance, while its effect on the executed trajectory remains an empirical question.
+
+The distinction between geometric and dynamic feasibility is central to kinodynamic planning \citep{donald1993kinodynamic}. For this project, reference-path length, clearance, and turning geometry must be considered alongside executed-path tracking error, actuator saturation, swept clearance, and arrival. The S4 comparison evaluates an A* path, a safety-checked shortcut, a rounded variant, and a terminal-approach variant under a shared control and evaluation setup. The literature motivates the comparison without determining its outcome.
+
+\section{Path-Following Guidance and Tracking Control}
+\label{sec:lr-guidance}
+
+Guidance converts a geometric path into motion references. Line-of-sight (LOS) methods use the vehicle's relation to the active path segment and a lookahead distance to produce a desired direction \citep{fossen2003line}. Projection onto the path, segment switching, and continuity of the reference are consequential implementation details. The quantitative effect of lookahead and any stability claim depend on the particular guidance law, vehicle, and assumptions; results for a horizontal-plane heading controller are not automatically results for the longitudinal pitch loop considered here.
+
+The study's G12 guidance generates pitch and speed references; a PID-based controller requests surge force and pitch moment; allocation then produces bounded thruster forces. PID-based AUV tracking supplies relevant context \citep{bingul2023intelligent}, while the actual cascade and gains remain project-specific. Integral LOS and adaptive LOS provide alternative ways to address current-induced path-following error \citep{lekkas2014integral,fossen2015direct}. Their stated path and vehicle assumptions must be retained when discussing their results. The present controller does not implement those laws, and no equivalence of current rejection is claimed. Near the goal, passing through a waypoint is distinct from remaining within an arrival tolerance; this motivates the terminal-approach variant assessed later.
+
+\section{Simulation Verification and Reproducibility}
+\label{sec:lr-verification}
+
+LOTUSim provides a marine simulation setting, while Gazebo supports scene representation and ROS supports communication among software components \citep{buche2026lotusim,koenig2004design,quigley2009ros}. In this study, xdyn integrates the synthetic dynamics and Gazebo displays the solver-derived pose. The vehicle model, thruster mapping, and current injection used in the reported trials are project-specific. The platform's other environmental capabilities should not be inferred to have been enabled in these experiments.
+
+Simulation credibility depends on the intended use of the model and on distinct checks of implementation, numerical solution, and correspondence to physical observations \citep{sargent2013verification,oberkampf2010verification}. The reported zero-input responses, step-size comparisons, coordinate and time checks, and Python--xdyn comparisons assess specified implementation and numerical behaviour. Without identified real-vehicle parameters or field trials, they cannot validate predictive performance for an actual UUV.
+
+Reproducible computational work benefits from retaining inputs, code versions, software dependencies, procedures, and unsuccessful outcomes \citep{sandve2013ten,peng2011reproducible}. The project records frozen configurations, hashes, trial logs, and repeat runs. Its short measured-current demonstration uses samples from one NOAA station, providing an example of a time-varying input rather than a spatial current field. Synthetic parameters and simulation ground-truth feedback remain principal limitations when extrapolating beyond the evaluated setting.
+
+\section{Synthesis and Research Positioning}
+\label{sec:lr-synthesis}
+
+The reviewed work provides foundations for dynamics, constrained actuation, graph search, geometric post-processing, guidance, and simulation assessment. The research question here is how these components behave when connected in the specified longitudinal point-to-point task. In particular, a geometrically valid route, a guidance command, and an attainable thruster command are different objects and require separate checks.
+
+These distinctions supply the rationale for the three questions stated in Section~\ref{sec:intro-rq}. The remainder of the dissertation specifies the particular model and interfaces, then evaluates the resulting closed loop against predefined safety, tracking, arrival, and reproducibility criteria. Its claims remain limited to the configurations and evidence actually examined.
