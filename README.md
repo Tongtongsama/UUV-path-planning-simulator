@@ -1,6 +1,6 @@
 # UUV Path Planning Simulator — Final Delivery (中文版)
 
-> **语言 / Language:** **中文（当前）** · [English version](https://github.com/Tongtongsama/UUV-path-planning-simulator/blob/final-delivery-en/README.md)
+> **语言 / Language:** **中文（当前）** · [English version](https://github.com/Tongtongsama/UUV-path-planning-simulator/blob/final-delivery-en/README.md) · [语言版本说明](LANGUAGES.md)
 
 面向 **Unmanned Underwater Vehicle (UUV)** 路径规划、避障与轨迹跟踪的模块化仿真器。
 本项目是南洋理工大学（NTU）MSc Computer Control and Automation 学位论文

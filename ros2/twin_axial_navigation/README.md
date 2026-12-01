@@ -9,4 +9,4 @@ bash ros2/twin_axial_navigation/run-nix.sh suite \
   --output "artifacts/twin_axial_navigation/suite_$(date +%Y%m%d_%H%M%S)"
 ```
 
-See [step-by-step instructions and acceptance criteria](../../docs/lotusim_twin_axial_navigation.md).
+逐步操作与验收标准见原始开发目录。

@@ -1,7 +1,8 @@
 # 语言版本 / Language Editions
 
 本仓库有两个并行语言版本。两个版本包含相同的代码、测试、配置和交付物结构；
-只有说明文档与 Office 交付物的语言不同。
+只有说明文档与 Office 交付物的语言不同。代码标识符、测试夹具和源码树按语言共用，
+不重复维护。
 
 This repository has two parallel language editions. Both contain the same code,
 tests, configuration and deliverable structure; only the documentation and the
