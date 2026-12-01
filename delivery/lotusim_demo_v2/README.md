@@ -1,4 +1,8 @@
-# UUV ↔ LOTUSim interaction demo v2.1 / 给陆博士的演示
+# UUV ↔ LOTUSim interaction demo v2.1（中文版）
+
+> **语言 / Language:** **中文（当前）** · [English version](https://github.com/Tongtongsama/UUV-path-planning-simulator/blob/final-delivery-en/delivery/lotusim_demo_v2/README.md)
+
+## 给陆博士的演示
 
 ## Windows + NixOS：逐步启动
 

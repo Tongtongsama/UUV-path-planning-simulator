@@ -1,4 +1,6 @@
-# 最终复现指南
+# 最终复现指南（中文版）
+
+> **语言 / Language:** **中文（当前）** · [English version](https://github.com/Tongtongsama/UUV-path-planning-simulator/blob/final-delivery-en/REPRODUCTION.md)
 
 本指南说明如何在**不依赖原始 9 GB 实验数据**的前提下复现本交付包的核心
 软件行为、测试与图表结论；同时说明哪些完整闭环实验需要原始证据和
