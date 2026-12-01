@@ -2,4 +2,4 @@
 
 Independent no-current revision of v1 with added-mass Coriolis forces evaluated inside xdyn. No PID. The v1 implementation, Python algorithms and frozen records remain unchanged.
 
-See [运行、模型和验收](../../docs/lotusim_twin_axial_v2.md).
+See the original development repository for the run, model and acceptance notes.

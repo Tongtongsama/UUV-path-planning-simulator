@@ -23,5 +23,5 @@ switching only changes the recorded pose source.
 `--validate-only` verifies without starting Gazebo; `--prepare-only --output DIR`
 writes the sanitized display world and source record without launching Gazebo.
 
-See [中文启动及控制说明](../../docs/lotusim_recorded_pose_replay.md) and
-[PID 套件可视化说明](../../docs/lotusim_recorded_pid_suite_replay.md).
+See the original development repository for the detailed launch/control notes
+and the PID-suite visualization notes.

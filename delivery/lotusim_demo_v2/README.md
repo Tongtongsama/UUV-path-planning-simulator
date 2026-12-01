@@ -1,94 +1,142 @@
-# UUV ↔ LOTUSim interaction demo v2.1 / 给陆博士的演示
+# UUV ↔ LOTUSim Interaction Demo v2.1
 
-## Windows + NixOS：逐步启动
+> **Language / 语言:** **English (current)** · [中文版（Chinese version）](https://github.com/Tongtongsama/UUV-path-planning-simulator/blob/final-delivery/delivery/lotusim_demo_v2/README.md)
 
-1. 将压缩包解压到 `\\wsl.localhost\NixOS\home\nixos`，得到 `uuv_lotusim_demo_v2_1` 文件夹。不要覆盖旧版目录。
-2. 打开 PowerShell，输入 `wsl -d NixOS`。
-3. 在 NixOS 终端依次输入：
+## Windows + NixOS: step-by-step launch
+
+1. Extract the package to `\\wsl.localhost\NixOS\home\nixos` to obtain the
+   `uuv_lotusim_demo_v2_1` directory. Do not overwrite an older demo directory.
+2. Open PowerShell and enter `wsl -d NixOS`.
+3. In the NixOS terminal, run:
 
 ```bash
 cd ~/uuv_lotusim_demo_v2_1
 bash run.sh
 ```
 
-4. 等待终端显示 `All UUVs created and state feedback received`，然后 Gazebo 自动打开。不要另开 LOTUSim 服务端或网页 Demo。
-5. 画面中应有橙色 UUV、灰色挡板、绿色路径。Entity Tree 中 `replay_..._scene` 和 `replay_..._approach` 是两个同级模型，UUV 不在场景的 base_link 下。
-6. 默认预留 15 秒加载界面，之后开始约 98 秒回放，结束停留。回到启动终端按 Ctrl+C 退出并保存记录。
+4. Wait until the terminal prints `All UUVs created and state feedback received`;
+   Gazebo then opens automatically. Do not start a separate LOTUSim server or
+   the web demo.
+5. The scene should contain an orange UUV, grey baffles and a green path. In the
+   Entity Tree, `replay_..._scene` and `replay_..._approach` are two sibling
+   models; the UUV is not under the scene's `base_link`.
+6. A 15 s loading window is reserved by default, followed by about 98 s of
+   replay and a final hold. Press Ctrl+C in the launch terminal to exit and save
+   the records.
 
-v2.1 将独立演示改为“启动服务端 → 创建全部模型 → 确认状态反馈 → 启动 GUI → 回放”，避免 GUI 首次同步期间插入模型造成缺失。GUI 辅助插件的说明面板已收起。
-`--start-delay 30` 可为较慢电脑多预留加载时间。若界面仍卡顿，可以使用后文的无界面记录模式；本修复不保证 GPU/远程桌面性能。
-连接已有服务端模式不会重启对方的 GUI；此次启动顺序修复针对默认的独立演示模式。
+v2.1 changes the standalone demo sequence to **start server → create all models
+→ confirm state feedback → start GUI → replay**, avoiding missing models when
+they are inserted during the GUI's first synchronisation. The GUI helper
+plugin's instruction panel is collapsed.
 
-面向已有 LOTUSim 的电脑。第一演示是 **在 LOTUSim 中创建 UUV 和挡板、驱动历史位姿、接收真实位姿反馈**；
-第二演示是 **真实 xdyn 开环执行器脉冲及完整状态反馈**。尚未实现在线规划/PID避障闭环，不能混称。
+`--start-delay 30` reserves more loading time on slower machines. If the GUI is
+still sluggish, use the headless recording mode described below; this fix does
+not guarantee GPU or remote-desktop performance.
 
-## 推荐：使用已有安装环境
+Connecting to an existing server does not restart the other side's GUI. This
+startup-order fix applies to the default standalone demo mode.
 
-进入已 source 的 LOTUSim/ROS 环境（须能 import rclpy、lotusim_msgs），解压后 cd 到本目录：
+This package targets machines that already have LOTUSim. The first demo
+**creates a UUV and baffles in LOTUSim, drives historical poses and receives
+real pose feedback**. The second demo **sends real xdyn open-loop actuator
+pulses and receives full state feedback**. Online planning / PID obstacle-
+avoidance closed loops are not implemented here and must not be conflated with
+these demos.
+
+## Recommended: use an existing installation
+
+Enter an already-sourced LOTUSim/ROS environment (it must be able to import
+`rclpy` and `lotusim_msgs`), extract the package and `cd` into this directory:
 
 ```bash
 bash run-local.sh
 ```
 
-启动独立场景：橙色鱼雷状 UUV（白色艇首、尾翼、尾部螺旋桨示意），灰色挡板，绿色参考路径。
-UUV 外形经过放大，仅用于展示，不是已辨识 LRAUV，也不是碰撞尺寸。
-默认相机对准 x-z 场景，15 秒后开始运动。终端每两秒显示 LOTUSim 实际反馈位置和仿真时间。
-全程约98.3秒，结束保持，Ctrl+C清理。`--auto-close` 自动关闭，`--compare` 同时显示蓝色 P1。
+This starts a standalone scene: an orange torpedo-shaped UUV (white nose, tail
+fins and a stylised propeller), grey baffles and a green reference path. The UUV
+shape is enlarged for display only; it is not an identified LRAUV and does not
+represent collision dimensions. The default camera looks at the x–z scene and
+motion starts after 15 s. Every two seconds the terminal prints the actual
+LOTUSim pose feedback and simulation time. The replay lasts about 98.3 s and
+holds the final pose; Ctrl+C cleans up. `--auto-close` closes automatically, and
+`--compare` also shows the blue P1 arm.
 
-## 已经打开 LOTUSim/Gazebo：只接入，不再启动服务器
+## LOTUSim/Gazebo already open: connect only, do not start a server
 
-保持已有世界运行，关闭正在执行的网页 Demo。在相同 ROS_DOMAIN_ID 和 ROS 环境运行：
+Keep the existing world running and close any active web demo. Run in the same
+`ROS_DOMAIN_ID` and ROS environment:
 
 ```bash
 bash run-local.sh --connect-existing
-# 若世界的 ROS 命名空间不是 /lotusim：追加 --namespace /实际命名空间
+# If the world's ROS namespace is not /lotusim, append --namespace /actual_namespace
 ```
 
-此模式要求已有服务 `/lotusim/mas_cmd_array`、话题 `/lotusim/poses`，以及 GUI 所需 SceneBroadcaster。
-本包只创建随机前缀的实体，退出只删除这些实体，不关闭已有服务器。
-此模式不改变已有相机；在 Entity Tree 选 replay_..._scene → Move To，或选 replay_..._approach 跟随艇体。
-已有 LOTUSim 但 ROS Python 环境不可用时，用下面的 Nix 入口提供客户端依赖：
+This mode requires the existing services `/lotusim/mas_cmd_array`, the topic
+`/lotusim/poses`, and the SceneBroadcaster required by the GUI. The package
+creates entities with a random prefix and deletes only those entities on exit;
+it does not shut down the existing server. This mode does not modify the
+existing camera. In the Entity Tree, select `replay_..._scene` → Move To, or
+select `replay_..._approach` to follow the vehicle.
+
+If LOTUSim is installed but the ROS Python environment is unavailable, use the
+Nix entry point below to provide the client dependencies:
 
 ```bash
 bash run.sh --connect-existing
 ```
 
-需客户端与服务端兼容的 lotusim_msgs，不能保证任意旧版 LOTUSim 可互通。
+The client and server must use compatible `lotusim_msgs`; arbitrary older
+LOTUSim versions are not guaranteed to interoperate.
 
-## Nix 安装用户的一键固定环境
+## One-command pinned environment for Nix users
 
-若平时使用 `nix run github:naval-group/LOTUSim`，可直接用：
+If you normally use `nix run github:naval-group/LOTUSim`, run:
 
 ```bash
 bash run.sh
 ```
 
-它复用本机 Nix store 中已有的匹配依赖；缺少的固定版本会下载，不修改已有 LOTUSim 安装。
-要求 x86_64 Linux / NixOS WSL2、Nix和GUI显示支持。Windows原生/ARM未支持。
-不需要复制完整项目或原始实验库，不需要运行网页 UI。
+It reuses matching dependencies already present in the local Nix store and
+downloads pinned versions only when needed; it does not modify an existing
+LOTUSim installation. Requirements: x86_64 Linux / NixOS WSL2, Nix and working
+GUI display support. Native Windows and ARM are not supported. There is no need
+to copy the full project or the original experiment library, and no need to run
+the web UI.
 
-## 第二演示：证明控制输入能经动力学生成运动
+## Second demo: prove that control input produces motion through dynamics
 
-独立新世界，不接入已有服务器，不发送 MOVE，不读冻结轨迹：
+This uses a separate new world, does not connect to an existing server, does not
+send MOVE commands and does not read a frozen trajectory:
 
 ```bash
-# 推荐先无界面验证，8秒仿真后自动验收
+# Recommended: headless check, automatic acceptance after 8 s of simulation
 bash run.sh --dynamics --headless --auto-close --case surge_positive
-# 可选带GUI俯仰脉冲（本阶段载具仍为原始合成测试模型）
+# Optional GUI pitch pulse (the vehicle is still the original synthetic test model at this stage)
 bash run.sh --dynamics --case pitch_positive
 ```
 
-已有原生环境须另外提供 xdyn-for-cs 和 Python websockets 才能用 run-local.sh 的动力学模式。
-理想推力单位为N，不是RPM。状态包括位置、四元数、三轴线速度/角速度、仿真时间和实际输入。
-`acceptance.json` 的 passed=true 表示方向、时间和反馈验收通过；不表示真实艇型辨识或PID已经完成。
+A native environment must additionally provide `xdyn-for-cs` and Python
+`websockets` to use the dynamics mode of `run-local.sh`. Ideal thrust is in N,
+not RPM. State includes position, quaternion, three-axis linear/angular
+velocity, simulation time and the actual input. `passed=true` in
+`acceptance.json` means the direction, timing and feedback acceptance checks
+passed; it does not mean the real vehicle has been identified or that PID
+development is complete.
 
-## 验收与演示口径
+## Acceptance and demonstration scope
 
-所有输出在 `runs/<唯一时间编号>/`，不会覆盖旧结果。
-轨迹回放的 `recording/summary.json` 应有 completed、gazebo_observed=true 和非零命令/观测数量。
-`commands.csv` 是发送的位姿，`gazebo_poses.csv` 是 LOTUSim 返回的位姿；历史控制曲线不是实时控制输出。
-终端反馈必须随艇体运动变化。P1 TIMEOUT / APPROACH SUCCESS 是冻结实验结论。
-`OPEN_DEMO.html` 只是无需软件的历史记录备选展示，不是 LOTUSim 联动证明。
+All outputs go to `runs/<unique timestamp>/` and never overwrite earlier
+results. For trajectory replay, `recording/summary.json` should report
+`completed`, `gazebo_observed=true` and non-zero command/observation counts.
+`commands.csv` contains the sent poses, while `gazebo_poses.csv` contains the
+poses returned by LOTUSim; historical control curves are not live control
+output. Terminal feedback must change as the vehicle moves. P1 TIMEOUT /
+APPROACH SUCCESS are frozen experiment conclusions. `OPEN_DEMO.html` is only a
+no-install fallback view of historical records; it is not proof of LOTUSim
+interaction.
 
-若GUI卡顿，用 `--headless --auto-close` 验证通信和记录，勿把画面流畅度当作动力学正确性。
-自带 manifest 校验、原证据来源哈希和许可证。此包不发送消息、不上传实验结果。
+If the GUI is slow, use `--headless --auto-close` to verify communication and
+recording. Do not treat rendering smoothness as evidence of correct dynamics.
+The package includes manifest verification, hashes of the original evidence
+sources and the license. It does not send messages or upload experiment
+results.
