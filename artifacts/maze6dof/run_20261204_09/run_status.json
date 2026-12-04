@@ -1,0 +1,49 @@
+{
+  "status": "completed",
+  "error": null,
+  "cleanup_error": "MAS cleanup unavailable",
+  "real_started": true,
+  "arrival_time": 212.85,
+  "termination": {
+    "zero_confirmed": true,
+    "termination_time": 213.0,
+    "stopped_before_mas_cleanup": true
+  },
+  "process_exit_codes": [
+    {
+      "command": [
+        "xdyn-for-cs",
+        "--yml",
+        "/tmp/maze6dof_run09/model.yml",
+        "--solver",
+        "rk4",
+        "--address",
+        "127.0.0.1",
+        "--port",
+        "12357",
+        "--dt",
+        "0.05"
+      ],
+      "returncode": -15
+    },
+    {
+      "command": [
+        "/nix/store/l9k0anq0z7zz81zcwy035jfwap9ga6rl-python3-3.13.13/bin/python3",
+        "-m",
+        "ros2.twin_axial_maze6dof.gateway6",
+        "--output",
+        "/tmp/maze6dof_run09"
+      ],
+      "returncode": -15
+    },
+    {
+      "command": [
+        "lotusim",
+        "run",
+        "--debug",
+        "minimal.world"
+      ],
+      "returncode": 0
+    }
+  ]
+}

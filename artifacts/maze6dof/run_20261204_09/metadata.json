@@ -1,0 +1,23 @@
+{
+  "case": "P0",
+  "scene": "M1",
+  "flow": "F0",
+  "current_enu_xz_mps": [
+    0.0,
+    0.0
+  ],
+  "schema": 1,
+  "experiment": "M1 F0 LOS navigation",
+  "model": "uuv_twin_axial_v2",
+  "dt": 0.05,
+  "duration": 300.0,
+  "inputs": "requested X (N), M (Nm) -> direction-preserving allocation -> upper/lower ideal thrust N; no direct heave",
+  "dynamics": "xdyn full 6DOF; no state clamping",
+  "restoring": "neutral buoyancy, artificial -6*sin(angle) roll/pitch torque",
+  "frames": "solver NED/FRD; feedback also includes ENU/FLU pose",
+  "executables": {
+    "xdyn-for-cs": "/nix/store/75nrgqihlwa8rdh0hvkg462kmzn5m3bi-xdyn-26.8.0/bin/xdyn-for-cs",
+    "lotusim": "/nix/store/n6m4xlljizdpsvdlh77r2rdkqs858qdm-lotusim/bin/lotusim",
+    "python3": "/nix/store/l9k0anq0z7zz81zcwy035jfwap9ga6rl-python3-3.13.13/bin/python3"
+  }
+}

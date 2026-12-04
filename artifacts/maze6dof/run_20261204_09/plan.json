@@ -1,0 +1,98 @@
+{
+  "case": "P0",
+  "scene": "M1",
+  "flow": "F0",
+  "path": [
+    [
+      2,
+      -10
+    ],
+    [
+      4.0,
+      -6.0
+    ],
+    [
+      7.0,
+      -6.5
+    ],
+    [
+      10.0,
+      -13.5
+    ],
+    [
+      13.0,
+      -13.0
+    ],
+    [
+      16.0,
+      -6.0
+    ],
+    [
+      19.0,
+      -6.5
+    ],
+    [
+      22.0,
+      -13.5
+    ],
+    [
+      25.0,
+      -13.0
+    ],
+    [
+      26.0,
+      -10.0
+    ]
+  ],
+  "goal": [
+    26.0,
+    -10.0
+  ],
+  "obstacles": [
+    [
+      5.0,
+      5.5,
+      -20.0,
+      -8.0
+    ],
+    [
+      11.0,
+      11.5,
+      -11.5,
+      0.0
+    ],
+    [
+      17.0,
+      17.5,
+      -20.0,
+      -8.0
+    ],
+    [
+      23.0,
+      23.5,
+      -11.5,
+      0.0
+    ]
+  ],
+  "config": {
+    "revision": "maze6dof_v1",
+    "pitch_limit_deg": 70.0,
+    "lookahead": 1.2,
+    "turn_speed": 0.1,
+    "cruise_speed": 0.3,
+    "preview": 2.0,
+    "corner_trim": 1.5,
+    "pitch_rate_limit": 0.12,
+    "speed_rate_limit": 0.04,
+    "launch_pitch_tolerance_deg": 5.0,
+    "launch_q_tolerance": 0.05,
+    "launch_dwell_s": 0.5
+  },
+  "planning_clearance_m": 1.7,
+  "geometry": {
+    "length_m": 42.64725799335612,
+    "expanded_nodes": 729
+  },
+  "planner": "existing AStarPlanner + safe shortcut + simplify_path",
+  "scope": "6-DOF plant, reachable longitudinal x-z maze; no yaw/sway command"
+}

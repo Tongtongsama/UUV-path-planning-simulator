@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "exploratory": true,
+  "gate_bypassed": true,
+  "scope": "M1 6-DOF-plant x-z serpentine maze; gate bypassed for exploration only; not a formal S1-S3 result and not a full 3D maze",
+  "checks": {
+    "completed": true,
+    "valid_states": true,
+    "arrived": true,
+    "within_300s": true,
+    "safety_clearance": true,
+    "tracking_rms": true,
+    "tracking_max": true,
+    "out_of_plane_y": true,
+    "out_of_plane_attitude": true,
+    "state_envelope": true,
+    "no_direct_heave": true,
+    "recording_consistent": true
+  },
+  "metrics": {
+    "arrival_time_s": 212.85,
+    "minimum_clearance_m": 1.6478925935089586,
+    "safety_margin_m": 0.7478925935089585,
+    "path_rms_m": 0.08789509995453619,
+    "path_max_m": 0.28738487672525326,
+    "max_abs_y_m": 2.4150528951555886e-09,
+    "max_abs_roll_deg": 5.04856304305959e-13,
+    "max_abs_yaw_deg": 4.6585215586662264e-11,
+    "max_abs_pitch_deg": 72.2407573820502,
+    "max_speed_mps": 0.29910060958976425,
+    "steps": 4261
+  },
+  "scene": "M1",
+  "case": "P0",
+  "flow": "F0",
+  "model": "uuv_twin_axial_v2",
+  "dynamics": "xdyn full 6DOF; no state clamping",
+  "gazebo_pose_samples": 0,
+  "cleanup_error": "MAS cleanup unavailable",
+  "limitations": [
+    "gate bypassed for exploratory M1; not part of the frozen S1-S3 matrix",
+    "Gazebo pose mirror is not recorded in this run",
+    "MAS cleanup unavailable",
+    "longitudinal x-z maze; no yaw/sway actuator or full 3D path planning"
+  ],
+  "error": null
+}

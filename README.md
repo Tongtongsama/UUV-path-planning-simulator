@@ -34,6 +34,18 @@ The original LOS 16-scene results are separate and unchanged.
 > validated within their documented scopes. These milestones establish
 > software and numerical contracts, not real-vehicle validation.
 
+## 6-DOF maze exploration (2026-12-04)
+
+The existing G12/PID/allocation chain, with the xdyn 6-DOF plant unchanged,
+completed an exploratory four-baffle serpentine maze in the reachable
+longitudinal x–z plane: arrival at 212.85 s, minimum swept clearance 1.648 m
+(safety threshold 0.9 m), RMS path error 0.0879 m, and out-of-plane
+|y|/roll/yaw at numerical zero. This is a 6-DOF plant test, not a full 3D
+maze: the two axial thrusters still produce only surge force and pitch moment.
+The frozen S1–S3 gate was bypassed for this exploratory run, and Gazebo pose
+mirror/MAS cleanup are not claimed. See
+[the M1 report and limitations](docs/maze6dof_20261204.md).
+
 ## Project Objectives
 
 The simulator is being developed to:

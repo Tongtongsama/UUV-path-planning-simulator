@@ -1,0 +1,36 @@
+{
+  "scene": "M1",
+  "goal": [
+    26.0,
+    -10.0
+  ],
+  "obstacles": [
+    [
+      5.0,
+      5.5,
+      -20.0,
+      -8.0
+    ],
+    [
+      11.0,
+      11.5,
+      -11.5,
+      0.0
+    ],
+    [
+      17.0,
+      17.5,
+      -20.0,
+      -8.0
+    ],
+    [
+      23.0,
+      23.5,
+      -11.5,
+      0.0
+    ]
+  ],
+  "gate": "bypassed for exploratory M1 only",
+  "formal_result": false,
+  "note": "The xdyn plant integrates 6 DOF. The mission is a reachable longitudinal x-z maze because the vehicle has no yaw/sway actuator; out-of-plane states are monitored, not commanded."
+}

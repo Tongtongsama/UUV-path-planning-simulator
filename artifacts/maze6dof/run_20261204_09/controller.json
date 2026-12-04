@@ -1,0 +1,21 @@
+{
+  "parameters": {
+    "position_to_surge_gain": 0.0,
+    "depth_to_pitch_gain": 0.0,
+    "maximum_surge_reference": 0.6,
+    "maximum_pitch_correction": 1.0471975511965976,
+    "surge_kp": 25.0,
+    "surge_ki": 3.0,
+    "pitch_kp": 20.0,
+    "pitch_ki": 1.0,
+    "pitch_rate_kd": 22.0,
+    "maximum_tau_x": 1000000.0,
+    "maximum_tau_m": 1000000.0,
+    "surge_integral_limit": 4.0,
+    "pitch_integral_limit": 1.0,
+    "restoring_pitch_coefficient": 6.0
+  },
+  "tracking_time_s": 1.0,
+  "max_pitch_target_deg": 70.0,
+  "allocation": "unchanged v2 joint direction-preserving scaling"
+}
