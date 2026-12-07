@@ -4,9 +4,9 @@ The unabridged manuscript remains at `../dissertation/`. This directory is a sep
 
 ## Word count
 
-Run `python word_count.py` here or from the repository root. The same script gives 19,727 words for the original Abstract and Chapters 1–7 and 14,461 for this edition (30 November 2026). It includes the Abstract and headings, and excludes figure/table contents and captions, displayed equations, appendices, bibliography, front matter and citations. The 15,000-word rule in the WKWSCI Dissertation Guide excludes tables, figures and appendices. Because the guide does not provide a counting program, the result is a reproducible TeX-aware count, not a school-issued certificate. The 539-word margin is retained for minor edits or counting differences.
+Run `python word_count.py` here or from the repository root. The same script gives 19,727 words for the original Abstract and Chapters 1–7 and 14,651 for this edition (7 December 2026 revision). It includes the Abstract and headings, and excludes figure/table contents and captions, displayed equations, appendices, bibliography, front matter and citations. The 15,000-word rule in the WKWSCI Dissertation Guide excludes tables, figures and appendices. Because the guide does not provide a counting program, the result is a reproducible TeX-aware count, not a school-issued certificate. The 349-word margin is retained for minor edits or counting differences; a Word-style count that also counts numerals is roughly 14,939, so further prose additions should be offset by cuts. `word_count.py` requires `pylatexenc`.
 
-The compact edition removes repeated chapter roadmaps, table restatements and duplicated interpretation, while keeping the numerical acceptance tables, figures, model equations, planning and control formulas, all 54 nominal records in Appendix B, and the limitations of each evidence tier. `trim_prose.py` records the paragraph-level cuts from the unabridged edition; it is an editorial record, not a script to rerun on this already-trimmed copy.
+The compact edition removes repeated chapter roadmaps, table restatements and duplicated interpretation, while keeping the numerical acceptance tables, figures, model equations, planning and control formulas, all 54 nominal records in Appendix B, and the limitations of each evidence tier. `trim_prose.py` records the paragraph-level cuts from the unabridged edition; it is an editorial record, not a script to rerun on this already-trimmed copy. `audit.py` compares numbered environments with `../dissertation/`; it skips that comparison when the unabridged directory is absent and records the intentional table/equation corrections in `KNOWN_ENVIRONMENT_EDITS`.
 
 ## References
 
@@ -19,6 +19,6 @@ The compact edition removes repeated chapter roadmaps, table restatements and du
 - Check the wording of Acknowledgements. The current one-sentence draft mentions only the named supervisor.
 - Review the compiled title page, table of contents, figure/table lists, wide tables and bibliography in the editor's PDF preview.
 
-The bibliography precedes the appendices. No running header or footer is used in the current draft; confirm this layout against EEE guidance.
+The bibliography precedes the appendices. Page numbers are printed in the footer (`plain` style); no running header is used. Confirm this layout against EEE guidance.
 
-**School-specific caution:** The earlier 15,000-word and front-matter checklist was drawn from WKWSCI materials, but this candidate is in NTU's School of Electrical and Electronic Engineering. The 14,461-word edition meets that conservative target; WKWSCI's detailed formatting and submission procedures should not be treated as EEE rules without checking EEE's own instructions.
+**School-specific caution:** The earlier 15,000-word and front-matter checklist was drawn from WKWSCI materials, but this candidate is in NTU's School of Electrical and Electronic Engineering. The 14,651-word edition meets that conservative target; WKWSCI's detailed formatting and submission procedures should not be treated as EEE rules without checking EEE's own instructions.

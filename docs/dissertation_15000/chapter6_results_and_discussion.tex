@@ -1,9 +1,9 @@
 \chapter{Results and Discussion}
 \label{chap:results-discussion}
 
-This chapter presents the experimental results and discusses their implications within each evidence tier. Interpretation follows the evaluation rules of Chapter 5, the fixed-configuration comparisons, and the distinct scopes of the two backends. No comparison with an external algorithm was designed or conducted.
+This chapter presents the experimental results and discusses their implications within each evidence tier. Interpretation follows the evaluation rules of Chapter 5, the fixed-configuration comparisons, and the distinct scopes of the two backends. No comparison against a third-party planner or controller was designed or conducted.
 
-\section{Four questions}
+\section{Four operational questions}
 
 \begin{center}
 \scriptsize
@@ -21,6 +21,8 @@ Q4 & Which current claims are not supported by the exposure actually delivered? 
 \hline
 \end{tabularx}
 \end{center}
+
+The four questions are the operational form of the three research questions. Q1 answers RQ2; Q2 and Q3 are supplementary analyses within RQ2; Q4 answers RQ3; and the implementation checks of Section 6.2 answer RQ1. The table therefore decomposes the research questions for the results reported here rather than replacing them.
 
 \section{Implementation checks}
 
@@ -73,6 +75,8 @@ The archived inner-PID bench contains separate positive and negative 20$^\circ$ 
 \section{The nominal matrix (Q1)}
 
 The real-backend matrix returned 53 accepted records out of 54: 44 of 45 distinct nominal entries and all nine repetitions. Eight of the nine scene--flow groups completed all five initial states; S1/F1 completed four. Every group still satisfied its group criterion, because that criterion required four of five initial states, a successful undisturbed case and no safety violation --- it never required the whole group to pass.
+
+The Python matrix is archived separately: each of the nine scene--current groups returned five successful initial states and a passing P0 repetition, giving 54 of 54. It was used as a screen before the real backend, not as a substitute for the real-backend count.
 
 \begin{figure}[htbp]
 \centering
@@ -186,7 +190,7 @@ A third observation from the same table is worth keeping. C's executed clearance
 
 \subsection{A fourth candidate: the 4 m terminal segment}
 
-D was evaluated in two tiers. In Python, 18 records --- three flows, five initial states and one repetition per flow --- all passed their original checks, with arrivals of 60.75--61.25 s at F0, 60.40--61.10 s at F1 and 56.75--57.45 s at F2; clearances of 1.441--1.656 m; RMS of 0.131--0.278 m; and maximum error of 0.380--0.731 m. The repetition was exact: 1217, 1212 and 1135 matched steps for F0, F1 and F2, zero position, arrival-time and terminal-time differences, and byte-identical state files. Margins against the thresholds are 0.73--0.76 m of clearance, 0.07--0.10 m of RMS and 0.069 m of maximum error; actual pitch reached 72.4$^\circ$ against the 75$^\circ$ guard, with the reference still limited to 70$^\circ$.
+D was evaluated in two tiers. In Python, 18 records --- three flows, five initial states and one repetition per flow --- all passed their original checks, with arrivals of 60.75--61.25 s at F0, 60.40--61.10 s at F1 and 56.75--57.45 s at F2; clearances of 1.441--1.656 m; RMS of 0.131--0.278 m; and maximum error of 0.380--0.731 m. The repetition was exact: 1217, 1212 and 1135 matched steps for F0, F1 and F2, zero position, arrival-time and terminal-time differences, and byte-identical state files. Across the 18 records the worst-case margins are 0.54 m of clearance, 0.07 m of RMS and 0.069 m of maximum error; the F2 cases alone retain 0.73--0.76 m of clearance and 0.07--0.10 m of RMS. Actual pitch reached 72.4$^\circ$ against the 75$^\circ$ guard, with the reference still limited to 70$^\circ$.
 
 Five of these conditions were later run on the real backend as pilots.
 
@@ -264,7 +268,7 @@ Max error (m) & 0.071 at termination & 0.417 \\
 \hline
 Saturation fraction & 0.00 & 0.00 \\
 \hline
-Recorded cause & stale feedback > 0.25 s wall & --- \\
+Recorded cause & stale feedback $>$ 0.25 s wall & --- \\
 \hline
 \end{tabularx}
 \end{table}
@@ -375,6 +379,8 @@ D120, damping $\times$1.2 & passed & passed, arrival 117.75 s & 0.344 & --- & --
 \label{fig:ch6-4}
 \end{figure}
 
+U10 arrived but exceeded the RMS and maximum-error bounds. U15 and U20 stopped before arrival, and their minimum recorded clearances, 0.898 m and 0.892 m, lie below the 0.90 m safety criterion of N3. They are therefore safety failures as well as tracking failures, not merely cases that ran out of time.
+
 The saturation fraction is zero in all three strong-current cases. Thus, no hard allocation-limit event was recorded during these failures; the observation does not establish that additional thrust would resolve them, or isolate the contribution of guidance, control and actuator authority. The table also contains no real-backend strong-current outcome: the gate refused those launches after the Python cases failed. The plot therefore describes the Python reference model and the gate decisions, not the external solver under strong current.
 
 The two damping cases cut the other way and are worth reading against the same thresholds. Scaling every damping coefficient by 0.8 and by 1.2 both passed in Python and in the real backend, which is the only parameter-perturbation result in the campaign that reaches the real backend. But the $\times$1.2 case's real-backend RMS is 0.344 m against a 0.35 m limit --- a margin of 0.006 m. That is a pass in the narrow sense and should be reported as such: the nominal result survived both perturbations, and one of them survived by a margin far smaller than the perturbation itself. Two points do not define a robustness envelope, and the boundary tier contains five samples, three of which never reached the real backend.
@@ -423,7 +429,7 @@ joint/S4/F2/P0 & joint & 0.050 & 0.000355 & 0.007 & inactive \\
 \end{tabularx}
 \end{table}
 
-The consequence is narrow and unavoidable. The joint tier is valid evidence that the chain executes a mission under a recorded time-varying input, and valid evidence of repeatability at that input; the F0/F2 agreement is itself a sensitive demonstration that the chain reproduces a configuration to better than a millimetre. It is \textbf{not} evidence that the controller is robust to a measured current at its configured peak, because the configured peak never occurred inside the mission. The only current evidence that exercises a non-trivial flow is the constant-current F1 case of the nominal matrix, and a constant current tests the rejection of a constant bias, not the tracking of a time-varying disturbance.
+The consequence is narrow and unavoidable. The joint tier is valid evidence that the chain executes a mission under a recorded time-varying input, and valid evidence of repeatability at that input; the F0/F2 agreement is itself a sensitive demonstration that the chain reproduces a configuration to better than a millimetre. It is \textbf{not} evidence that the controller is robust to a measured current at its configured peak, because the configured peak never occurred inside the mission. The only adverse horizontal current evidence is the constant-current F1 case of the nominal matrix; F2 is a vertical bias. Both test the rejection of a constant bias, not the tracking of a time-varying disturbance.
 
 \section{Threats to validity}
 
@@ -468,9 +474,9 @@ Q1 & The frozen chain completes 44 of 45 distinct nominal conditions and all nin
 \hline
 Q2 & Path processing changes the closed loop through the guide's speed law, not only through geometry: B arrives 60\% sooner than A at 6.9\% shorter length, and C is shorter and smoother than B yet later and less accurate. & Mechanism supported by traces; one run per variant \\
 \hline
-Q3 & The single failure manifested as stale feedback and unsuccessful shutdown, without a recorded dynamic or tracking violation; its first cause is not established, and an independent reproduction reaches the goal inside the sibling arrival band. & Observed layer localised; cause open \\
+Q3 & The single failure manifested as stale feedback and unsuccessful shutdown, without a recorded dynamic or tracking violation; its first cause is not established, and an independent reproduction reaches the goal inside the arrival range of the other S1/F1 records. & Observed layer localised; cause open \\
 \hline
-Q4 & The strong-current boundary is a Python tracking and clearance result with real launches refused, and the measured-current demonstration was dosed at 0.7\% of its nominal level. & Negative results about the design of two tests \\
+Q4 & The strong-current boundary is a Python safety and tracking result: U15 and U20 fall below the 0.90 m clearance criterion, and real launches were refused; the measured-current demonstration was dosed at 0.7\% of its nominal level. & Negative results about the design of two tests \\
 \hline
 \end{tabularx}
 \end{table}

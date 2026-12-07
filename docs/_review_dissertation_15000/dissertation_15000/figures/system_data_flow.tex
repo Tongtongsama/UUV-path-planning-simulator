@@ -1,0 +1,27 @@
+% Portrait, single-column system architecture figure. Insert with
+% \input{figures/system_data_flow} in Chapter 3.
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=10.9cm,
+              text width=10.3cm,minimum height=1.25cm,inner sep=5pt},
+  arrow/.style={-{Latex[length=2.5mm]},thick},
+  note/.style={font=\footnotesize,align=center}
+]
+\node[box] (plan) {\textbf{Mission and guidance (trial.py)}\\Known map, start and goal $\rightarrow$ reference path and tracking target};
+\node[box,below=8mm of plan] (control) {\textbf{Feedback control and thrust allocation}\\Requested $(X,M)$ $\rightarrow$ bounded upper and lower thruster commands};
+\node[box,below=8mm of control] (ipc) {\textbf{Command transport}\\ROS 2 command topic and append-only \texttt{commands.ipc.jsonl}};
+\node[box,below=8mm of ipc] (gateway) {\textbf{Gateway}\\Incremental JSONL read; sequence, timestamp and command-freshness checks};
+\node[box,below=8mm of gateway] (backend) {\textbf{LOTUSim / Gazebo and xdyn}\\WebSocket state exchange, applied forces and dynamics integration};
+\node[box,below=8mm of backend] (records) {\textbf{Returned state and trial records}\\ROS 2 state feedback; \texttt{transactions.jsonl} and \texttt{state.jsonl}};
+\draw[arrow] (plan) -- (control);
+\draw[arrow] (control) -- (ipc);
+\draw[arrow] (ipc) -- (gateway);
+\draw[arrow] (gateway) -- node[right,note]{validated commands} (backend);
+\draw[arrow] (backend) -- node[right,note]{state and transaction} (records);
+\draw[arrow] (records.west) -- ++(-0.65,0) |- node[pos=0.20,left,note]{next-step feedback} (plan.west);
+\end{tikzpicture}
+\caption{Portrait overview of the closed-loop simulation and evidence flow. The gateway applies only fresh commands; returned states feed the next guidance and control step while trial records support subsequent audit.}
+\label{fig:system-data-flow}
+\end{figure}

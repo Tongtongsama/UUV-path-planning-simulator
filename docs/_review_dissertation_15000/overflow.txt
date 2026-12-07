@@ -1,0 +1,27 @@
+4	526.1	 contain any materials from papers published in peer-reviewed 
+23	532.2	The reviewed work provides foundations for dynamics, constrained actua
+36	529.7	, ?
+36	539.9	)}
+37	527.5	+
+37	530.8	?
+37	535.8	2
+37	547.7	?,
+37	567.8	0
+37	579.1	?
+37	586.0	?
+37	598.0	?
+38	526.3	 works on the ENU x?z plane
+39	555.2	P_prev|
+39	531.9	 [s_progress
+39	534.5	max(0.08,
+42	531.0	?
+42	544.0	_c
+43	528.3	 0
+43	531.3	,
+46	601.0	 [x_min,x_max,z_min,z
+67	526.8	 into the destructor of a websocket connection inside the physics-
+68	534.5	Thus, no hard allocation-
+71	555.6	The contribution supported here is an evaluated planning?guidance?cont
+74	538.8	The separate S4 joint tier completed all 45 simulator records, but its
+74	536.3	Diagnose the feedback interruption and strengthen reproducibil-
+85	598.1	 config/vehicles/uuv_3dof_synthetic_v1

@@ -1,0 +1,12 @@
+﻿from pathlib import Path
+p = Path(r"C:\Users\Songyuan\uuv_simulator\docs\dissertation_15000_revision_20261207.md")
+t = p.read_text(encoding="utf-8")
+t = t.replace("逐条记录 11 处有意修改", "逐条记录 12 处有意修改")
+t = t.replace("7 项 PASS + 11 条 NOTE", "7 项 PASS + 12 条 NOTE")
+t = t.replace("11 条 NOTE 都是", "12 条 NOTE 都是")
+p.write_text(t, encoding="utf-8")
+p2 = Path(r"C:\Users\Songyuan\uuv_simulator\docs\dissertation_15000_review_20261207.md")
+t2 = p2.read_text(encoding="utf-8")
+t2 = t2.replace("14,651 词、audit 7 PASS + 11 NOTE", "14,651 词、audit 7 PASS + 12 NOTE")
+p2.write_text(t2, encoding="utf-8")
+print("ok")

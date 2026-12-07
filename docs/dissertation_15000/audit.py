@@ -10,6 +10,24 @@ spec = importlib.util.spec_from_file_location('dissertation_word_count', ROOT / 
 word_count = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(word_count)
 
+# Intentional edits to numbered environments, keyed by (chapter, environment, 1-based index).
+# Each entry records why the compact edition differs from the unabridged source, so an
+# accidental edit is still reported while the documented corrections are not.
+KNOWN_ENVIRONMENT_EDITS = {
+    (3, 'table', 3): 'reference model and reference backend distinguished from one another',
+    (4, 'table', 3): 'G12 turn/pitch-rate/speed-rate values corrected to the frozen configuration',
+    (4, 'table', 4): 'baseline configuration label shortened to avoid an unbreakable code token',
+    (4, 'table', 6): 'traceability names the allocated inner PID used in the formal matrix',
+    (4, 'equation', 1): 'stray comma after the displayed ranking score removed',
+    (4, 'equation', 2): 'three-part Bezier display split to fit the text block',
+    (5, 'table', 5): 'C1/C2 durations corrected to 32 s (30 s after the step)',
+    (5, 'table', 6): 'N7 attitude-envelope rule added',
+    (5, 'table', 10): 'British spelling "optimised" used in the gate description',
+    (5, 'table', 12): '70/75 degree pitch guard added to the threshold provenance',
+    (6, 'table', 6): 'text-mode > replaced by math mode in the recorded-cause row',
+    (6, 'table', 13): 'Q3/Q4 answers state the 0.90 m safety breach and use plain wording',
+}
+
 def chapter(directory: Path, number: int) -> Path:
     matches = list(directory.glob(f'chapter{number}_*.tex'))
     assert len(matches) == 1, f'Expected one chapter {number} in {directory}'
@@ -57,14 +75,32 @@ def check() -> list[str]:
     else:
         print(f'PASS: {len(images)} included images exist')
 
+    if not ORIGINAL.exists():
+        print(f'SKIP: {ORIGINAL} not present; table/figure/equation comparison skipped')
+        return findings
+
     for number in range(1, 8):
         old = chapter(ORIGINAL, number).read_text(encoding='utf-8')
         new = chapter(ROOT, number).read_text(encoding='utf-8')
         for environment in ('table', 'figure', 'longtable', 'equation', 'align', 'gather'):
             pattern = r'\\begin\{' + environment + r'\}.*?\\end\{' + environment + r'\}'
-            if re.findall(pattern, old, re.S) != re.findall(pattern, new, re.S):
-                findings.append(f'Chapter {number}: changed {environment} environment')
-    if not any('environment' in message for message in findings):
+            old_envs = re.findall(pattern, old, re.S)
+            new_envs = re.findall(pattern, new, re.S)
+            if len(old_envs) != len(new_envs):
+                findings.append(
+                    f'Chapter {number}: {environment} count changed from '
+                    f'{len(old_envs)} to {len(new_envs)}')
+                continue
+            for index, (before, after) in enumerate(zip(old_envs, new_envs), start=1):
+                if before == after:
+                    continue
+                reason = KNOWN_ENVIRONMENT_EDITS.get((number, environment, index))
+                if reason:
+                    print(f'NOTE: Chapter {number} {environment} {index}: {reason}')
+                else:
+                    findings.append(
+                        f'Chapter {number}: changed {environment} environment {index}')
+    if not any('changed' in message or 'count changed' in message for message in findings):
         print('PASS: Numbered tables, figures and displayed equations match unabridged source')
     return findings
 

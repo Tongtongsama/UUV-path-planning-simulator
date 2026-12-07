@@ -1,0 +1,421 @@
+\chapter{Experimental Methodology}
+\label{chap:experimental-methodology}
+
+\section{Research design and the two backends}
+
+The evaluation uses two backends of the same synthetic model. The Python backend integrates the longitudinal reference equations of \S{}3.3 with a fixed-step RK4 at 0.05 s and runs the whole chain in one process. The real backend runs the same mission against LOTUSim, Gazebo and xdyn, with the six-degree-of-freedom model of Appendix A and the transport of \S{}3.6; the controller and allocator are the same code, but the state arrives through the gateway and the motion is integrated by the external solver.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\caption{What each backend can establish}
+\label{tab:ch5-1}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Backend & Integrates & Supports & Does not support \\
+\hline
+Python reference & 3-DOF reference equations, RK4, 0.05 s & Method validity under the reference model; determinism; fast pre-screening & Six-degree-of-freedom behaviour; transport; GUI \\
+\hline
+Real (LOTUSim + Gazebo + xdyn) & 6-DOF model, external solver, gateway & Closed loop through the actual solver and transport; applied-command evidence & Physical validation; sea-trial behaviour; arbitrary currents \\
+\hline
+\end{tabularx}
+\end{table}
+
+The design is a fixed campaign, not an adaptive experiment. The matrix, the thresholds and the analysis rules are frozen before the real runs start; the source, configuration, runtime and evidence index are sealed into one release hash; and the real backend is not allowed to start unless the gate of \S{}5.9 admits the launch. A case that fails is retained and reported; it is never replaced by a rerun, and a failure is never reclassified as a difficult case after the fact.
+
+\section{The frozen nominal matrix}
+
+The nominal matrix is three scenes $\times$ three current levels $\times$ five initial states, plus one repetition of the undisturbed initial state in every group. That is 45 nominal cases and 9 repetitions, 54 records in total. The scenes are S1 (single baffle), S2 and S3 (the two double-baffle geometries), all inside the boundary \texttt{[0, 20] $\times$ [$-$20, 0]}, with start \texttt{(2, $-$10)} and goal \texttt{(18, $-$10)}. The current levels are F0 (0, 0), F1 ($-$0.05, 0) and F2 (0, +0.05) m/s. The initial states are P0 (no perturbation), P1 (z +0.10 m, pitch +3$^\circ$), P2 (z $-$0.10 m, pitch $-$3$^\circ$), P3 (x +0.10 m, pitch $-$3$^\circ$) and P4 (x $-$0.10 m, pitch +3$^\circ$).
+
+The three scenes are all part of the formal design. S1 contains one rectangular baffle extending upward from the lower boundary. S2 has two alternating baffles, forcing a change from an upper passage to a lower passage. S3 retains the alternating layout but extends the first baffle higher and the second lower, increasing the required vertical transition. The obstacle extents are S1: \texttt{[9,10,$-$20,$-$8]}; S2: \texttt{[6,7,$-$20,$-$7]} and \texttt{[13,14,$-$13,0]}; S3: \texttt{[6,7,$-$20,$-$5.5]} and \texttt{[13,14,$-$14.5,0]}, in metres as \texttt{[x\_min,x\_max,z\_min,z\_max]}. This progression supplies three distinct geometric demands under one nominal controller configuration. It is not a claim that S3 alone measures overall performance, or that difficulty rises monotonically for every initial state and current. Chapter 6 reports each scene $\times$ current group separately before giving aggregate counts.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ch5_nominal_scenes.pdf}
+\caption{Frozen S1--S3 scene geometries in the planning $x$--$z$ plane. Obstacle rectangles, the nominal start and the goal are shown to scale; paths and executed trajectories are intentionally omitted.}
+\label{fig:ch5-scenes}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ch5_nominal_currents.pdf}
+\caption{Prescribed inertial-frame current vectors in the nominal S1--S3 matrix: F0 $(0,0)$, F1 $(-0.05,0)$ and F2 $(0,+0.05)$ m/s. These constant levels differ from the separate S4 time-varying F2 schedule.}
+\label{fig:ch5-nominal-currents}
+\end{figure}
+
+The matrix is frozen in a preregistration record that lists, in order, the 54 entries; the configuration; the source hash; the scenes, currents and initial states; the thresholds; the repeat limits; and the campaign provenance, including that every run is fresh, no prior trial is reused, and the maximum number of trials is 54. The record is checked against the live configuration before the gate admits a launch, and against the saved matrix after the runs.
+
+Table~\ref{tab:ch5-2} states the structure. The repetition is not a robustness sample: it is a determinism check, and it is analysed as a repeatability pair, not as an extra case.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Nominal matrix}
+\label{tab:ch5-2}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Factor & Levels & Count \\
+\hline
+Scene & S1, S2, S3 & 3 \\
+\hline
+Current & F0, F1, F2 & 3 \\
+\hline
+Initial state & P0--P4 & 5 \\
+\hline
+Nominal cases & 3 $\times$ 3 $\times$ 5 & 45 \\
+\hline
+Repetitions & P0 repeated once per scene $\times$ current & 9 \\
+\hline
+Records & 45 + 9 & 54 \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Factor efficacy and dose reporting}
+
+An environmental factor must be reported by the magnitude it actually delivered while the closed loop was running, not by the label of its configuration. For a current level the dose of record \emph{k} is
+
+\begin{equation}
+d_k=\max_{t\in[t_{\mathrm{start},k},t_{\mathrm{end},k}]}\|\mathbf{c}(t)\|_2.
+\label{eq:current-dose}
+\end{equation}
+
+evaluated over that record's own execution window, and it is reported next to the level the case is meant to test. Here \texttt{dose} means the maximum attained current magnitude, not its time integral or duration of exposure. In the nominal matrix the current is constant, so F1 and F2 deliver \texttt{d = 0.05 m/s} for the whole record and the label and the dose agree by construction.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ch5_measured_current_window.pdf}
+\caption{S4/F2/P0 factor exposure. The blue curve is the prescribed v10 current profile extended to 150 s; the orange segment is the current recorded during the actual mission. The dashed line marks the end of that record. The larger scheduled current occurs after the mission, so the full blue curve is not an observed mission exposure.}
+\label{fig:ch5-measured-current-window}
+\end{figure}
+
+A record whose dose is small relative to the level it is meant to test is labelled \textbf{factor inactive} in the analysis. It is retained, it keeps its verdict, and it is not counted toward any claim of robustness to that factor. Reporting the label alone would convert "the controller tolerates almost no current" into "the controller tolerates a measured current", which is a claim the record does not support.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\caption{Dose report template, one row per record, shown with this campaign's rows}
+\label{tab:ch5-3}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Record & Tier & Level \texttt{L} (m/s) & Dose \texttt{d\_k} (m/s) & Ratio \texttt{d\_k/L} & Label \\
+\hline
+nominal/S1/F0/P0 & nominal & 0.000 & 0 & --- & control \\
+\hline
+nominal/S1/F2/P0 & nominal & 0.050 & 0.050 & 1.000 & active \\
+\hline
+joint/S4/F1/P0 & joint & 0.050 & 0.050 & 1.000 & active \\
+\hline
+joint/S4/F2/P0 & joint & 0.050 & 3.5e-4 & 0.007 & \textbf{inactive} \\
+\hline
+\end{tabularx}
+\end{table}
+
+The second and fourth rows are the reason the template exists: the same label, \texttt{F2}, appears at two tiers with two different doses, and only the nominal row exercises the intended current level. A row with \texttt{L = 0} is a control and carries no ratio.
+
+For transparent interpretation, this dissertation labels a record \texttt{inactive} when its observed dose ratio is below 0.10. This classification does not change any original run verdict or acceptance threshold. Unless an earlier dated registration of the 0.10 rule is supplied, it is reported as a retrospective exposure classification rather than a preregistered decision rule. A record below it keeps its verdict and is excluded only from claims about exposure to that factor. The nominal matrix reports one row per record in an appendix table and a per-tier minimum and maximum in the body, since 54 rows do not belong in the chapter; the time-varying tier reports every row, because there the label and the dose can disagree.
+
+This is the dose counterpart of the provenance rules of \S{}5.9: provenance establishes that the run happened, dose establishes that the condition was present.
+
+\section{Model acceptance (M1--M7)}
+
+The model rules check that the implementation is the model that was specified, not that the model is physically true. M1, M3 and M7 check structure and algebra; M2 and M4 check behaviour against stated bounds; M5 and M6 compare two numerical realisations of the same equations.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Model acceptance rules}
+\label{tab:ch5-4}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+ID & Test & Pass condition \\
+\hline
+M1 & Allocation and underactuation & Rank 2; actual heave input zero; single-thruster limit within 1e$-$9 N; X and M reconstruction within 1e$-$9 of their units \\
+\hline
+M2 & Zero input, no current, level, 30 s & Position drift $\leq$ 1e$-$4 m; attitude drift $\leq$ 1e$-$4 rad \\
+\hline
+M3 & Zero-state instantaneous response & With T\_u = T\_l = 1 N, \texttt{u̇ = 0.08 m/s$^2$}; with T\_u = $-$1, T\_l = 1 N, \texttt{q̇ = 0.05 rad/s$^2$}; relative error $\leq$ 1\%; absolute heave acceleration $\leq$ 1e$-$6 m/s$^2$ at that instant \\
+\hline
+M4 & Input removed, no current & Total mechanical energy, including restoring potential, does not increase by more than 1\% from release to 10 s later \\
+\hline
+M5 & Step refinement, fixed 20 s input schedule & Terminal difference between 0.05 s and 0.025 s $\leq$ 0.02 m, 0.5$^\circ$, 0.01 m/s; halving again does not increase the error beyond floating-point noise \\
+\hline
+M6 & Python--xdyn pairing, 20 s & Same initial state, input and current: position $\leq$ 0.05 m, pitch $\leq$ 1$^\circ$, u and w $\leq$ 0.02 m/s at every matched time; checked at F0, F1 and F2 \\
+\hline
+M7 & Coordinate round-trip and time & Position round-trip $\leq$ 1e$-$9 m; rotation matrix element $\leq$ 1e$-$9; time step error $\leq$ 1e$-$6 s, no reversal, reset or NaN; quaternion norm error $\leq$ 1e$-$3 \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Control acceptance (C1--C3)}
+
+The control rules are step and interruption tests in a wide, obstacle-free space. They check the controller's response and its behaviour when feedback stops, not the navigation performance.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Control acceptance rules}
+\label{tab:ch5-5}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+ID & Test & Pass condition \\
+\hline
+C1 & Speed step 0 $\rightarrow$ 0.4 m/s at 2 s; 32 s total (30 s after step) & Within $\pm$0.04 m/s by 15 s and held; mean absolute error over the last 5 s $\leq$ 0.02 m/s; overshoot $\leq$ 20\% \\
+\hline
+C2 & Pitch step 0 $\rightarrow$ $\pm$20$^\circ$ at 2 s; 32 s total per case & Within $\pm$3$^\circ$ by 15 s and held; mean absolute error over the last 5 s $\leq$ 2$^\circ$; overshoot $\leq$ 5$^\circ$ \\
+\hline
+C3 & Feedback or command interruption & Zero thrust no later than one integration step after the watchdog deadline; no stale non-zero command is sent; the navigation case is terminated and recorded \\
+\hline
+\end{tabularx}
+\end{table}
+
+C1 and C2 are separate no-current, obstacle-free step tests of the allocated inner PID and two-thruster path described in \S{}4.4--\S{}4.5; they do not use the baseline controller's position/depth outer loop and are not part of the 54-case navigation matrix. The additional allocation-recovery case deliberately exercises saturation and back-calculation. C3 tests the command/feedback interruption and zero-thrust response; a failure of that safety mechanism also invalidates a navigation record.
+
+\section{Navigation acceptance (N1--N6)}
+
+The navigation rules are applied to every record of the 54-case matrix. They are properties of the executed trajectory and of the record, not of the reference path.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Navigation acceptance rules}
+\label{tab:ch5-6}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+ID & Test & Pass condition \\
+\hline
+N1 & Arrival & Executed position within 0.50 m of the goal for 2 s continuously; no requirement on final heading, final speed or long-term hovering \\
+\hline
+N2 & Mission time & 300 s of simulation time from the start of the closed loop; timeout is a failure \\
+\hline
+N3 & Safety & Centre-to-obstacle and centre-to-boundary clearance $\geq$ 0.90 m for the whole run, with a numerical tolerance of 1e$-$6 m; any violation fails \\
+\hline
+N4 & Tracking & RMS distance to the reference polyline $\leq$ 0.35 m and maximum $\leq$ 0.80 m over the complete record; safety is independent and takes precedence \\
+\hline
+N5 & Saturation & Fraction of control steps with allocation scale $\alpha$ < 0.999 $\leq$ 20\%; reported separately from the hardware-limit compliance \\
+\hline
+N6 & Nominal success & At least 4 of 5 initial states pass in every scene $\times$ current group; the undisturbed P0 case must pass; no safety violation in any of the 45 nominal cases \\
+\hline
+\end{tabularx}
+\end{table}
+
+N4 is computed against the reference polyline, not against a time-parametrised trajectory, because the task is path following. The complete record is used: a truncated failure is not scored on its prefix, and difficult segments are not removed from the RMS. N5 is a diagnostic of how often the request exceeds the feasible set; it is not a hardware limit, which is enforced by the allocator and recorded separately. N6 is a group rule, and it is deliberately weaker than "all 45 pass": it allows one failure per group but requires the undisturbed case to pass and requires that no failure be a safety violation. A group that passes N6 is not the same as a matrix that passes everywhere, and Chapter 6 reports both counts.
+
+\section{Repeatability and pose evidence (R1--R2)}
+
+The repetition rules check that a record is reproducible and that the visualisation is a rendering of the solver state rather than a separate motion source.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Repeatability and pose rules}
+\label{tab:ch5-7}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+ID & Test & Pass condition \\
+\hline
+R1 & Pose write-back & After time alignment, LOTUSim position differs from the solver by $\leq$ 0.01 m and attitude by $\leq$ 1$^\circ$; the true transaction is saved at every step; pose coverage $\geq$ 95\%, with a match within one time step \\
+\hline
+R2 & Repetition & Same configuration and seed repeated once: maximum position difference at equal simulation times $\leq$ 0.02 m, arrival-time difference $\leq$ 0.10 s, and the same success or failure verdict \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Comparison protocols}
+
+The campaign has four comparison designs in addition to the nominal matrix, and they answer different questions. They are separated here because their records have different designs, different denominators and different evidential weight; none of them is merged into the 54-case count.
+
+\subsection{The S4 planning ablation}
+
+S4 is a separate comparison, not part of the 54-case matrix. Its purpose is to isolate what path processing changes when the vehicle, the guide, the controller, the allocator and the acceptance rules are held fixed. The scene is a five-obstacle wide-channel map with the same boundary, start and goal; the planning clearance is 1.5 m; the A* grid is 0.5 m with eight-connected moves.
+
+Three variants are run once each at S4/F0/P0: A, the raw A* polyline; B, the same search followed by the safe shortcut and collinear removal; and C, B followed by quadratic Bézier rounding. The geometry of each variant is saved before any dynamic run, and a variant whose geometry is invalid is recorded as a rejection rather than replaced. C is built with a trim of at most 1.5 m and at most 40\% of the adjacent edges, tried at factors 1, 1/2, 1/4 and 1/8, with every segment validated; if no attempt is valid, the original corner is kept and the rejection is logged.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ch6_s4_path_variants.pdf}
+\caption{The three frozen S4 geometric references on the same five-obstacle map. Lines are planned paths, not executed vehicle trajectories. Their length, clearance and closed-loop outcomes are compared separately in Chapter 6.}
+\label{fig:ch5-s4-variants}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{S4 comparison protocol}
+\label{tab:ch5-8}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Item & Rule \\
+\hline
+Variants & A raw A*; B safe shortcut; C B plus quadratic rounding \\
+\hline
+Cases & One run per variant at S4/F0/P0 \\
+\hline
+Shared & Model, G12 guide, controller, allocator, sampling, thresholds \\
+\hline
+Geometry metrics & Length, non-zero turns, total turn, maximum discrete turn, minimum clearance, expanded nodes, search and post-processing time \\
+\hline
+Closed-loop metrics & Arrival, RMS, maximum error, swept clearance, saturation, attitude \\
+\hline
+Extension rule & Only if C passes all original checks and improves tracking or arrival relative to A and B; otherwise report the limitation before any new study \\
+\hline
+\end{tabularx}
+\end{table}
+
+A second, independent S4 candidate adds a 4 m horizontal terminal approach after the safe shortcut (variant D). It is evaluated on the three currents and five initial states in Python, with a small bounded set of GUI runs, and it is reported as a separate evidence tier. The six-candidate sampled terminal approach is an optional implementation and is not part of either tier unless its own experiment is reported.
+
+\subsection{The matched guidance comparison}
+
+The guidance tier compares two outer-guidance systems on a fixed suite of 16 scenarios, each run under both arms and repeated twice: 64 closed-loop runs. Both arms share one A* search and one post-processing result per scenario, verified by a shared-input hash, and they share the inner PID, the limits and anti-windup, the physics, the current, the 120 s horizon, the goal and safety tolerances, the post-freeze startup configuration (70$^\circ$ reference, 75$^\circ$ actual guard) and the terminal-capture policy. The timed arm keeps the position and depth outer loops and follows the sampled timed reference; the LOS arm replaces the outer loop with body-guidance commands from the frozen projection and lookahead configuration.
+
+Both repeats of each arm must reproduce their own history, and the comparison is only reported for a suite whose shared inputs hash identically across both arms.
+
+\subsection{Optional candidates and the paired-arm rule}
+
+Four components are optional: terminal capture, controlled startup, the sampled terminal approach, and the restoring-moment feedforward. They are evaluated under one rule, applied identically:
+
+\begin{enumerate}
+\item two arms, enabled and disabled, on the same scenario set with the same thresholds;
+\item the disabled arm must reproduce the frozen baseline record of that scenario, not approximate it --- histories equal to \texttt{1e-12} where exact reproduction is not available, and bit-identical wherever the implementation permits;
+\item both arms are reported, including the cases the candidate makes worse or slower;
+\item two candidates are not combined unless the combination has its own experiment and its own record.
+\end{enumerate}
+
+\subsection{The S4 joint tier}
+
+The joint tier runs S4 with variant D under three flows --- F0 no current, F1 constant current, F2 the v10 measured schedule --- with six runs per flow (P0 to P4 plus one repetition of P0): 18 nominal records, extended by 27 further repetitions to three runs per initial state, 45 records in total. F0 and F1 are controls; only F2 uses the measured schedule. It is simulator-only, single-scene and single-path, and it has its own denominator. It is never merged into the 54-case rate, and its records are not described as a real-backend matrix even though they are produced by the real backend, because the matrix design, not the backend, is what a "matrix" denotes.
+
+Table~\ref{tab:ch5-9} summarises the tiers and their denominators. The point of the table is negative: no two rows may be added together.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\caption{Evidence tiers and their denominators}
+\label{tab:ch5-9}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Tier & Design & Records & Backend & Reported as \\
+\hline
+Nominal matrix (\S{}5.2) & 3 scenes $\times$ 3 currents $\times$ 5 states, plus 9 repeats & 54 & Python, then real & the 54-case rate \\
+\hline
+Matched guidance (\S{}5.7.2) & 16 scenarios $\times$ 2 arms $\times$ 2 repeats & 64 & Python & separate comparison \\
+\hline
+Planning ablation (\S{}5.7.1) & A/B/C once at S4/F0/P0; D over 3 currents $\times$ 5 states & 3 + 18 (+5 GUI) & Python, plus bounded GUI for D & separate tiers \\
+\hline
+Joint tier (\S{}5.7.4) & 3 flows $\times$ 6 runs, plus 27 repeats & 45 & real, simulator-only & own denominator \\
+\hline
+Boundary (\S{}5.8) & 3 current points; 2 damping points & 5 & Python, real only if Python passes & own denominator \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Boundary cases and preregistration}
+
+Two boundary families are defined, both outside the nominal matrix and both preregistered before running.
+
+The first is a current sweep at S2/P0 with an upward current of 0.10, 0.15 and 0.20 m/s. These are stronger than F2 and are intended to locate a failure boundary, not to extend the nominal range. Each case is run in Python first; if the Python case fails, the real backend is not started, and the rejection is recorded as a gate decision rather than as a real collision. The three points are samples, not a continuous critical value, and no interpolation between them is claimed.
+
+The second is a damping perturbation at S2/P0/F0, with all damping coefficients multiplied by 0.8 and by 1.2 in two independent configurations. The controller is not retuned. The purpose is to test whether the nominal result survives a plausible parameter error, not to estimate a robustness margin, because two points cannot.
+
+Both families are recorded with their own denominators and are never merged into the 54-case success rate. A boundary rejection, a Python failure and a real run failure are three different outcomes and are tabulated separately.
+
+\section{Provenance, gate and raw-record analysis}
+
+A run is admitted to the record only if it can be tied to a frozen release, and a record is accepted only if it can be audited from its raw files. The gate implements four operations, summarised in Table~\ref{tab:ch5-10}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Gate operations}
+\label{tab:ch5-10}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Operation & When & What it does \\
+\hline
+Seal & Once per release & Hashes source files, configuration, runtime inventory and the evidence index into one release hash; a child release records its parent's hash \\
+\hline
+Evaluate and guard & Before each launch & Rechecks the whole release chain, the Python evidence, the adapter equivalence and the read-only runtime; refuses an optimized interpreter; accepts only an in-process proof object, never a cached JSON report \\
+\hline
+Bind & After a run & Ties the trial directory to the release and to the source snapshot it actually used \\
+\hline
+Analyse & After a run & Re-reads the raw record and re-checks every invariant; any failure rejects the record \\
+\hline
+\end{tabularx}
+\end{table}
+
+The release chain inherits hashes: the base release is embedded in the next revision, and that revision in the following one, so a one-byte change in any layer invalidates the chain. The runtime check is read-only by design: it inspects the platform, the executables and their hashes, the Gazebo closure, the Python imports, the ROS type support, the pinned Nix lock and the two ports, and it starts no solver, node or scene. Starting a node to test it would leave discovery state or a socket in \texttt{TIME\_WAIT} and could block the next run.
+
+After the run, the analysis re-reads the record. It requires a complete manifest of raw files --- probe, runtime, action, termination, transactions, states, received states, commands, sent commands, poses, model, plan, world, release, the three logs, the graph and diagnostics, and the exception and retry records --- and re-hashes every one. It then checks that the state sequence is contiguous and that the state log equals the payloads received; that every command in the record is reproducible by re-running the allocator on the requested wrench; that the command and state delivery delays stay within one control step; that the watchdog never fired in a step where it should not have; that the pose stream is of the declared type and covers at least 95\% of the steps within one time step; that the last four applied commands are zero; that the action completed and the termination is clean; that three worker processes and the collector have four distinct PIDs and that the workers exited with 0 or $-$15; and that the logs contain no native crash. The record is accepted only if all of these hold.
+
+\section{Measures and analysis rules}
+
+The analysis is descriptive. The runs are deterministic, so no confidence interval or significance test is attached to a single case, and no p-value is computed for a difference between variants. The 54 records are a census of a fixed matrix rather than a sample drawn from a population of missions: a proportion over them is a count of that matrix, and a count carries no sampling error to estimate. That is why a 10-of-16 and a 9-of-16 are reported as two counts and not as evidence of a difference between guidance systems. Group results are reported with explicit denominators: the number of cases run, the number passed, the number rejected before running, and the number failed. The worst case in each group is reported with its margin to the threshold, because a group that passes 4 of 5 can still contain a case at the edge of the envelope.
+
+\subsection{Failure taxonomy and record status}
+
+Every attempted case receives exactly one status, and the statuses are counted in separate columns rather than folded into a pass rate.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\caption{Record statuses}
+\label{tab:ch5-11}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Status & Meaning & In the pass rate & Reported as \\
+\hline
+Pass & every applicable rule holds & numerator & success \\
+\hline
+Executed failure & backend started and ran; a rule failed & denominator & collision, timeout, out of bounds, capture or startup failure \\
+\hline
+Pre-filter rejection & a prerequisite failed, so the real backend was not started & denominator, not numerator & rejection \\
+\hline
+Gate rejection & launch conditions were not met & denominator, not numerator & rejection \\
+\hline
+Record rejection & the raw record is incomplete or internally inconsistent; the verdict is void & excluded, with a replacement registered & void, with the reason \\
+\hline
+Tool failure & capture, rendering or plotting failed; control unaffected & excluded & tool failure \\
+\hline
+Unattributed & the run failed and the cause was not established & denominator & failure, labelled unattributed \\
+\hline
+\end{tabularx}
+\end{table}
+
+Record rejection is the only status that permits replacement, and only under a new registration with a new directory. A record is never edited, truncated or re-verdicted to make it acceptable.
+
+\subsection{Threshold provenance and the retuning control}
+
+Thresholds are fixed before the runs and are traceable to the vehicle envelope rather than to the observed results.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Threshold provenance}
+\label{tab:ch5-12}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+Threshold & Value & Provenance \\
+\hline
+Safety clearance & 0.90 m & 0.70 m footprint radius + 0.20 m margin \\
+\hline
+Planning clearance & 1.50 m & 0.70 m radius + 0.80 m design margin \\
+\hline
+Arrival & 0.50 m for 2 s & frozen navigation baseline \\
+\hline
+Mission horizon & 300 s & frozen navigation baseline \\
+\hline
+RMS, maximum tracking error & 0.35 m, 0.80 m & frozen navigation baseline, carried over unchanged \\
+\hline
+Saturation fraction & 20\% & frozen navigation baseline \\
+\hline
+\end{tabularx}
+\end{table}
+
+No threshold was changed after a run, and a run that would have passed under a looser threshold is reported as a failure. The distinction between the 0.90 m safety value and the 1.50 m planning value is deliberate: the former is the lowest admissible clearance, the latter is the design margin that the tracker is allowed to consume.
+
+Figures are regenerated by script from the raw records, and the script and its inputs are hashed with the record. A figure that cannot be regenerated from an accepted record is not used as evidence.
+
+\section{Verification, validation and the limits of inference}
+
+The model, controller and transport checks verify specified behaviour of the synthetic simulator. Python--xdyn pairing tests numerical agreement under the registered schedules; successful missions show closed-loop execution in the specified scenes. Neither comparison identifies physical hydrodynamic parameters or validates predictions for a real UUV. The fixed matrix also cannot estimate success on unseen maps, while the separate S4 and current tiers have their own smaller denominators and exposure limits.
+

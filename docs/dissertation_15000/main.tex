@@ -14,10 +14,14 @@
 \usetikzlibrary{arrows.meta,positioning}
 \setlength{\bibhang}{1.27cm}
 \onehalfspacing
-\pagestyle{empty}
-\makeatletter
-\let\ps@plain\ps@empty
-\makeatother
+% Print folios: the table of contents, list of figures and list of tables
+% refer to these numbers, so suppressing them makes the front matter unusable.
+\pagestyle{plain}
+% Avoid single-line widows/orphans (e.g. the last line of Appendix A) and
+% give TeX a little slack for long unbreakable identifiers.
+\clubpenalty=10000
+\widowpenalty=10000
+\setlength{\emergencystretch}{2em}
 \begin{document}
 \justifying
 \input{front_matter}

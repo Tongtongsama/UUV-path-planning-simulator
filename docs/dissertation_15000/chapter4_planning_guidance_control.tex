@@ -44,7 +44,7 @@ Transport & Records, state & Applied command, next state & N, m & Stale, discont
 
 \subsection{Route provenance and comparison design}
 
-Four route sources exist in the implementation, and each is attached to a different experiment. Table 4.2 states which one is used where.
+Five route sources exist in the implementation, and each is attached to a different experiment. Table 4.2 states which one is used where.
 
 \begin{table}[htbp]
 \centering
@@ -71,24 +71,27 @@ The A* search used for A, B and C is the generic grid planner with 0.5 m cells, 
 
 \subsection{Continuous safety contract}
 
-Let \texttt{$\rho$} be the required clearance. In the frozen routing, \texttt{$\rho$ = 1.5 m}; the executed trajectory is judged separately against a 0.9 m threshold in Chapter 5. The two numbers are not interchangeable.
+Let $\rho$ be the required clearance. In the frozen routing, $\rho=1.50$ m; the executed trajectory is judged separately against a 0.90 m threshold in Chapter 5. The two numbers are not interchangeable.
 
-The space exposes two predicates. \texttt{is\_pose\_valid(p, $\rho$)} checks the circular footprint at a point, and is used for grid cells. \texttt{is\_segment\_valid(p, q, $\rho$)} checks the entire swept footprint of the straight segment from \texttt{p} to \texttt{q}, not a set of sampled points, and is used for every edge that the route keeps. A returned polyline is accepted only if every vertex passes the point check and every edge passes the segment check; the validator re-runs both on the complete path after each post-processing stage.
+The space exposes two predicates, \texttt{is\_pose\_valid} for a single position and \texttt{is\_segment\_valid} for a straight segment. The point predicate checks the circular footprint at a point and is used for grid cells. The segment predicate checks the entire swept footprint of the segment between two positions, not a set of sampled points, and is used for every edge that the route keeps. A returned polyline is accepted only if every vertex passes the point check and every edge passes the segment check; the validator re-runs both on the complete path after each post-processing stage.
 
 \subsection{Deduplication, greedy safe shortcut and candidate ranking}
 
 The post-processing entry point is \texttt{generate\_trajectory}. Its order is fixed: validate the input path; remove exact consecutive position duplicates; choose, from each vertex, the farthest later vertex with a valid direct segment; revalidate the shortened path; subdivide each segment at the sample spacing while keeping every original vertex; and stamp times at the nominal speed. No stage is skipped when its output is used.
 
-For a current vertex \texttt{p\_i}, the shortcut selects $j^*=\max\{j>i:\operatorname{segment\_valid}(p_i,p_j,\rho)\}$ over the later vertices tested, starting from the last and decreasing until a valid segment is found. The replacement edge is checked, so the shortcut never introduces an unchecked segment, and the order of the remaining vertices is preserved. Three properties follow and should be stated together. The shortcut can change the homotopy class of the path, because a straight line between distant vertices may pass through a different gap than the original detour. It is not globally length-optimal, because the greedy choice of the farthest visible vertex can skip a better intermediate vertex. And it does not preserve clearance automatically: a straight segment can pass closer to an obstacle than the polyline it replaces, which is why the clearance of the replaced segment is checked and why the planning clearance is re-verified on the result.
+For a current vertex $p_i$, the shortcut selects the farthest later vertex with a valid direct segment:
+\[
+j^*=\max\{j>i:\operatorname{segment\_valid}(p_i,p_j,\rho)\}.
+\]
+Candidates are tested from the last vertex backwards until a valid segment is found. The replacement edge is checked, so the shortcut never introduces an unchecked segment, and the order of the remaining vertices is preserved. Three properties follow and should be stated together. The shortcut can change the homotopy class of the path, because a straight line between distant vertices may pass through a different gap than the original detour. It is not globally length-optimal, because the greedy choice of the farthest visible vertex can skip a better intermediate vertex. And it does not preserve clearance automatically: a straight segment can pass closer to an obstacle than the polyline it replaces, which is why the clearance of the replaced segment is checked and why the planning clearance is re-verified on the result.
 
 Candidate ranking is a separate, bounded capability; the S4 A/B/C comparison does not use its selected candidate as the common A* source. It runs A* with five safety buffers (0, 0.15, 0.3, 0.5 and 0.75 m added to the safety margin), simplifies each result, validates it against the original constraints, discards duplicates and scores the survivors. The score is
 
 \begin{equation}\begin{aligned}
 J(P)={}&\sum_iL_i+\sum_i|\Delta\chi_i|+2\int_P\max\{0,0.75-\min(o,m)\}\,ds\\
-&+2\sum_i\max\{0,4-L_i\}+0.25N_{\mathrm{turn}}.
-\end{aligned}\end{equation},
-
-where \texttt{L\_i} are segment lengths, \texttt{$\Delta$$\chi$\_i} are wrapped heading changes, \texttt{o} is obstacle clearance and \texttt{m} is boundary clearance, sampled every 0.1 m, and \texttt{N\_turn} is the number of corners. The weights are empirical and mix metres with radians; the sum is a ranking score for a finite set of at most five candidates, not a dimensionless physical cost. The ranking does not alter the A* search state, and it says nothing about closed-loop success.
+&+2\sum_i\max\{0,4-L_i\}+0.25N_{\mathrm{turn}},
+\end{aligned}\end{equation}
+where $L_i$ are segment lengths, $\Delta\chi_i$ are wrapped heading changes, $o$ is obstacle clearance and $m$ is boundary clearance, sampled every 0.1 m, and $N_{\mathrm{turn}}$ is the number of corners. The weights are empirical and mix metres with radians; the sum is a ranking score for a finite set of at most five candidates, not a dimensionless physical cost. The ranking does not alter the A* search state, and it says nothing about closed-loop success.
 
 \subsection{Bézier corner rounding and clearance checking}
 
@@ -97,9 +100,11 @@ Two corner constructions are used in the reported experiments, and both are samp
 For a corner at $B$ with neighbours $A$ and $C$, define $d_0=\min(1.5\,\mathrm{m},\,0.4|A-B|,\,0.4|C-B|)$ and $d=s d_0$, where $s$ is a scale factor. The entry and leave points, and the curve, are
 
 \begin{equation}
-E=B+\frac{d}{\|A-B\|}(A-B),\qquad
-F=B+\frac{d}{\|C-B\|}(C-B),\qquad
-Q(t)=(1-t)^2E+2(1-t)tB+t^2F,\quad 0\leq t\leq1.
+\begin{aligned}
+E &= B+\frac{d}{\|A-B\|}(A-B),\qquad
+F  = B+\frac{d}{\|C-B\|}(C-B),\\
+Q(t) &= (1-t)^2E+2(1-t)tB+t^2F,\qquad 0\leq t\leq1.
+\end{aligned}
 \end{equation}
 
 The builder evaluates $Q$ at $t_j=j/30$ for $j=0,\ldots,30$, producing 31 points including $E$ and $F$. Figure~\ref{fig:bezier-corner-rounding} shows the incoming leg, control polygon and sampled curve. Because $Q'(0)=2(B-E)$ and $Q'(1)=2(F-B)$, its joins with the straight legs are tangent continuous. The construction does not make curvature continuous: curvature changes at the line--curve joins.
@@ -112,10 +117,6 @@ The guarantee is on the \textbf{accepted reference polyline}, not on the analyti
 
 \input{figures/bezier_corner_rounding}
 
-\subsection{A circular-fillet alternative}
-
-An implemented but unevaluated alternative uses tangent circular arcs of radius $R=1$ m. Each arc is sampled to keep its sagitta below 1 mm and chord length below 0.1 m. Every chord is checked with clearance enlarged by its sagitta, which conservatively covers the continuous arc. Reversals, overlapping trims, exhausted point budgets, incompatible lookahead and unsafe connectors are rejected. This construction is not used in the reported Bézier routes or their safety claims.
-
 \subsection{Time parametrisation and its limit}
 
 The generic trajectory generator, distinct from the frozen G12 guide, stamps its sampled polyline as follows. The arc length is $s_k=\sum_{i<k}L_i$, the time is $t_k=t_0+s_k/v_{\mathrm{nom}}$, the attitude at each knot is the heading of the outgoing segment, $\operatorname{atan2}(\Delta z,\Delta x)$, and the terminal twist is zero. \texttt{sample\_reference()} interpolates position linearly between knots and holds the outgoing-segment attitude until the next knot.
@@ -126,19 +127,20 @@ This time base is reproducible but not dynamically certified: heading changes at
 
 \subsection{Generic finite-segment projection}
 
-The generic module \texttt{guidance/progress\_projection.py} works on the ENU x--z plane only. For the active segment from \texttt{p\_i} to \texttt{p\_{i+1}} with length \texttt{L\_i} and unit tangent \texttt{t\_i}, the raw projection of the measured position \texttt{P} is \texttt{$\lambda$\_i = ((P $-$ p\_i)$\cdot$t\_i)/L\_i}, the clipped fraction is \texttt{$\mu$\_i = clip($\lambda$\_i, 0, 1)}, the projection point is \texttt{q\_i = p\_i + $\mu$\_i L\_i t\_i}, and the projected arc is \texttt{s\_i = S\_i + $\mu$\_i L\_i}, where \texttt{S\_i} is the cumulative length at \texttt{p\_i}. The along-track and cross-track residuals are \texttt{(P $-$ q\_i)$\cdot$t\_i} and \texttt{$-$(P $-$ q\_i)\_x t\_{i,z} + (P $-$ q\_i)\_z t\_{i,x}}.
+The generic module \path{guidance/progress_projection.py} works on the ENU $x$--$z$ plane only. For the active segment from $p_i$ to $p_{i+1}$, with length $L_i$ and unit tangent $t_i$, the raw projection of the measured position $P$ is $\lambda_i=((P-p_i)\cdot t_i)/L_i$, the clipped fraction is $\mu_i=\operatorname{clip}(\lambda_i,0,1)$, the projection point is $q_i=p_i+\mu_i L_i t_i$, and the projected arc is $s_i=S_i+\mu_i L_i$, where $S_i$ is the cumulative length at $p_i$. The along-track and cross-track residuals are $(P-q_i)\cdot t_i$ and $-(P-q_i)_x t_{i,z}+(P-q_i)_z t_{i,x}$.
 
-Segments are admitted sequentially, not searched globally. Starting from the active segment, a segment is admitted while it is not the last one, its end lies within the forward window \texttt{[s\_prev, s\_prev + W]}, and either the distance from \texttt{P} to its end is at most the local radius \texttt{r\_i = min(r\_cfg, 0.45 L\_i, 0.45 L\_{i+1})} or the projection has passed the end (\texttt{$\lambda$\_i $\geq$ 1}) with \texttt{|cross| $\leq$ r\_i}. At most a fixed number of switches is admitted per call. The preceding segment is kept for diagnostics only; it cannot become active again. Among the admitted segments plus that diagnostic one, the candidate with the smallest distance to the projection point wins, with ties broken by smaller projected arc and then smaller index.
+Segments are admitted sequentially, not searched globally. Starting from the active segment, a segment is admitted while it is not the last one, its end lies within the forward window $[s_{\mathrm{prev}},s_{\mathrm{prev}}+W]$, and either the distance from $P$ to its end is at most the local radius $r_i=\min(r_{\mathrm{cfg}},0.45L_i,0.45L_{i+1})$ or the projection has passed the end ($\lambda_i\geq1$) with $|\text{cross}|\leq r_i$. At most a fixed number of switches is admitted per call. The preceding segment is kept for diagnostics only; it cannot become active again. Among the admitted segments plus that diagnostic one, the candidate with the smallest distance to the projection point wins, with ties broken by smaller projected arc and then smaller index.
 
 Progress is committed, not reported raw:
+\[
+s_{\mathrm{commit}}=\min\{\max(s_{\mathrm{prev}},s_{\mathrm{proj}}),\; s_{\mathrm{prev}}+W,\; s_{\mathrm{prev}}+\lVert P-P_{\mathrm{prev}}\rVert+\varepsilon\}.
+\]
 
-\texttt{s\_commit = min( max(s\_prev, s\_proj), s\_prev + W, s\_prev + |P $-$ P\_prev| + $\varepsilon$ )}.
-
-The first term prevents retreat, the second limits how far the window can be jumped, and the third limits progress to the displacement actually travelled plus a slack. The invariant \texttt{0 $\leq$ s\_prev $\leq$ s\_commit $\leq$ L} holds by construction, and the active index never decreases. The displacement bound limits what the module reports; it is not a proof of physical reachability, because a vehicle can be displaced by a current without travelling along the path.
+The first term prevents retreat, the second limits how far the window can be jumped, and the third limits progress to the displacement actually travelled plus a slack. The invariant $0\leq s_{\mathrm{prev}}\leq s_{\mathrm{commit}}\leq L$ holds by construction, and the active index never decreases. The displacement bound limits what the module reports; it is not a proof of physical reachability, because a vehicle can be displaced by a current without travelling along the path.
 
 \subsection{Generic fixed-lookahead LOS}
 
-The generic line-of-sight stage takes the committed arc and looks ahead a fixed distance: \texttt{s\_target = min(s\_commit + $\Delta$, L)}, then points at the interpolated target, \texttt{$\theta$\_LOS = atan2(z\_target $-$ z, x\_target $-$ x)}. If the target coincides with the current position, the stage holds the caller's previous pitch reference; if there is none, it uses the final tangent; for a singleton path it uses the measured pitch.
+The generic line-of-sight stage takes the committed arc and looks ahead a fixed distance: $s_{\mathrm{target}}=\min(s_{\mathrm{commit}}+\Delta,L)$, then points at the interpolated target, $\theta_{\mathrm{LOS}}=\operatorname{atan2}(z_{\mathrm{target}}-z,\;x_{\mathrm{target}}-x)$. If the target coincides with the current position, the stage holds the caller's previous pitch reference; if there is none, it uses the final tangent; for a singleton path it uses the measured pitch.
 
 This is a finite-polyline lookahead, not the classical infinite-line LOS. The difference matters at corners: the lookahead line cuts the corner, and the law has no intrinsic obstacle check. The executed swept clearance is therefore measured separately, on the trajectory, and never inferred from the guidance geometry.
 
@@ -175,11 +177,11 @@ Arrival hold & 0.5 m, 2 s & Goal region and dwell \\
 \end{tabularx}
 \end{table}
 
-The guide projects the measured position onto the segments whose arc lies in \texttt{[s\_progress $-$ 0.2, s\_progress + 3.0]}, takes the nearest, and advances \texttt{s\_progress} monotonically. The target is the point at \texttt{s\_progress + 2.3 m}. The speed is set by a geometric preview rather than by a tracking error: twelve tangents are sampled over the next 2 m, the bend is the difference between the largest and smallest heading, and the speed falls from cruise to turn as the bend grows, reaching the turn speed at 0.35 rad. This is a preview of the route's curvature, not a response to the error that the vehicle is making.
+The guide projects the measured position onto the segments whose arc lies in $[s_{\mathrm{progress}}-0.2,\;s_{\mathrm{progress}}+3.0]$, takes the nearest, and advances $s_{\mathrm{progress}}$ monotonically. The target is the point at $s_{\mathrm{progress}}+2.3$ m. The speed is set by a geometric preview rather than by a tracking error: twelve tangents are sampled over the next 2 m, the bend is the difference between the largest and smallest heading, and the speed falls from cruise to turn as the bend grows, reaching the turn speed at 0.35 rad. This is a preview of the route's curvature, not a response to the error that the vehicle is making.
 
-The pitch command combines the geometric course with the measured transverse motion. The course to the target is \texttt{$\chi$ = atan2(z\_target $-$ z, x\_target $-$ x)}. The command adds the measured flight-path correction, \texttt{$\theta$\_cmd = $\chi$ + atan2(w, max(0.08, u))}, so that the nose is raised by the angle between the body axis and the actual direction of travel. The guide also computes the body-frame component of the current, \texttt{w\_c = v\_x sin$\theta$ $-$ v\_z cos$\theta$}, and records it separately from \texttt{w $-$ w\_c}, the residual transverse motion; the two are diagnostic, and the sum used in the command is the measured \texttt{w}. The command is then clipped to $\pm$70$^\circ$, and the applied reference is slewed at 0.12 rad/s. Within 1.5 m of the goal the speed is further limited by \texttt{max(0.08, 0.25$\cdot$d)}, and below 0.3 m the speed and the pitch are set to zero.
+The pitch command combines the geometric course with the measured transverse motion. The course to the target is $\chi=\operatorname{atan2}(z_{\mathrm{target}}-z,\;x_{\mathrm{target}}-x)$. The command adds the measured flight-path correction, $\theta_{\mathrm{cmd}}=\chi+\operatorname{atan2}(w,\max(0.08,u))$, so that the nose is raised by the angle between the body axis and the actual direction of travel. The guide also computes the body-frame component of the current, $w_c=v_x\sin\theta-v_z\cos\theta$, and records it separately from $w-w_c$, the residual transverse motion; the two are diagnostic, and the sum used in the command is the measured $w$. The command is then clipped to $\pm$70$^\circ$, and the applied reference is slewed at 0.12 rad/s. Within 1.5 m of the goal the speed is further limited by $\max(0.08,0.25d)$, and below 0.3 m the speed and the pitch are set to zero.
 
-The launch logic is a state, not a check. Until \texttt{t = 2 s} the reference is zero; after that the guide waits for the pitch error to stay within 5$^\circ$ and the pitch rate within 0.05 rad/s for 0.5 s, and only then releases the speed. A run that never satisfies the alignment condition never starts, which is recorded rather than retried.
+The launch logic is a state, not a check. Until $t=2$ s the reference is zero; after that the guide waits for the pitch error to stay within 5$^\circ$ and the pitch rate within 0.05 rad/s for 0.5 s, and only then releases the speed. A run that never satisfies the alignment condition never starts, which is recorded rather than retried.
 
 The group was selected by a uniform screen of four cruise speeds and three lookaheads, each combination applied unchanged to the three current levels. That screen is a selection procedure, not a robustness study, and no robustness claim is attached to it.
 
@@ -193,13 +195,13 @@ Two terminal constructions exist. The frozen S1--S3 chain uses G12's hold: the r
 
 \subsection{Control objective and two interfaces}
 
-The vehicle has no direct heave force. A depth change is produced indirectly: a pitch change tilts the thrust vector, and the vertical velocity component \texttt{u sin$\theta$} then moves the vehicle up or down. The heave velocity also contributes, through \texttt{$-$w cos$\theta$}, and it is not negligible during transients; a statement that pitch alone determines depth would be wrong.
+The vehicle has no direct heave force. A depth change is produced indirectly: a pitch change tilts the thrust vector, and the vertical velocity component $u\sin\theta$ then moves the vehicle up or down. The heave velocity also contributes, through $-w\cos\theta$, and it is not negligible during transients; a statement that pitch alone determines depth would be wrong.
 
-The formal allocated controller does not use this outer loop. The frozen G12 guide supplies \texttt{BodyGuidance3DOF(u\_c, $\theta$\_c, q\_c)} directly, and the position-to-surge and depth-to-pitch gains are set to zero in the allocated configuration. The baseline gains are therefore not active in the formal S1--S3 trials, and presenting them as if they were would misdescribe the runs.
+The formal allocated controller does not use this outer loop. The frozen G12 guide supplies \texttt{BodyGuidance3DOF}($u_c,\theta_c,q_c$) directly, and the position-to-surge and depth-to-pitch gains are set to zero in the allocated configuration. The baseline gains are therefore not active in the formal S1--S3 trials, and presenting them as if they were would misdescribe the runs.
 
 \subsection{Inner loop, rate feedback and restoring feedforward}
 
-With the target in hand, the controller forms three errors: \texttt{e\_u = u\_c $-$ u}, \texttt{e\_$\theta$ = wrap($\theta$\_c $-$ $\theta$)} and \texttt{e\_q = q\_c $-$ q}. The raw requests are
+With the target in hand, the controller forms three errors: $e_u=u_c-u$, $e_\theta=\operatorname{wrap}(\theta_c-\theta)$ and $e_q=q_c-q$. The raw requests are
 
 $X_{\mathrm{raw}}=K_{p,u}e_u+K_{i,u}I_u$
 
@@ -209,7 +211,7 @@ $M_{\mathrm{raw}}=K_{p,\theta}e_\theta+K_{i,\theta}I_\theta+K_qe_q+k_{\mathrm{ff
 
 The rate term uses the measured pitch rate directly. It is not a numerical derivative of the wrapped angle error, which would differentiate a discontinuous signal at every wrap and amplify the discretisation of the feedback. The formal loop uses simulator ground truth, so this choice is about correctness of the signal, not about noise performance; a claim of noise improvement is not supported by these runs.
 
-The feedforward term cancels the synthetic restoring moment of Chapter 3. It is model-dependent by construction: it uses the same coefficient that the model applies, and its benefit can only be attributed by a comparison with the term disabled. The controller does not add a current feedforward; the current is handled in the guidance stage, through the measured transverse motion of \S{}4.3.3, not by a controller term.
+The feedforward term cancels the synthetic restoring moment of Chapter 3. It is model-dependent by construction: it uses the same coefficient that the model applies, so its contribution would have to be isolated by a comparison with the term disabled; that comparison is not part of the reported campaign. The controller does not add a current feedforward; current effects enter only through the measured state used by the guidance and feedback loops, not through an explicit current term.
 
 Table 4.4 lists the two gain sets. They are different configurations, not two tunings of one controller.
 
@@ -219,7 +221,7 @@ Table 4.4 lists the two gain sets. They are different configurations, not two tu
 \caption{Controller configurations}
 \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
-Quantity & Baseline (\texttt{cascaded\_pid\_3dof\_baseline}) & Allocated (formal) \\
+Quantity & Baseline (cascaded PID) & Allocated (formal) \\
 \hline
 Position-to-surge gain & 0.35 & 0 \\
 \hline
@@ -244,25 +246,29 @@ Integral limits & 4, 1 & 4, 1 \\
 \end{tabularx}
 \end{table}
 
+The baseline limits in Table 4.4 are pre-allocation values, not a claim that the pair can be delivered: the allocator's diamond still bounds the thruster output.
+
 \section{Saturation, integral update and allocation}
 
-Two saturations exist and they must not be confused. The controller's effective limit is \texttt{min(controller limit, navigation limit)} on each channel when the navigation layer supplies one. The formal allocated configuration instead sets the controller limits to 10$^6$ and delegates physical saturation entirely to the joint allocator, so that the requested wrench recorded by the controller is the unclipped request and the allocated wrench is the scaled one.
+Two saturations exist and they must not be confused. The controller's effective limit is the smaller of the controller limit and the navigation limit on each channel when the navigation layer supplies one. The formal allocated configuration instead sets the controller limits to 10$^6$ and delegates physical saturation entirely to the joint allocator, so that the requested wrench recorded by the controller is the unclipped request and the allocated wrench is the scaled one.
 
-Integration is conditional. At each step the controller forms \texttt{I\_cand = clip(I\_prev + e$\cdot$h, $\pm$I\_max)} and the corresponding raw output, using the proportional, rate and feedforward terms as well. The candidate is accepted if the raw output is inside the effective limit; it is also accepted when the output is saturated but the error drives it back toward the feasible interval, that is, when the raw output exceeds the limit and the error is negative, or when it is below the negative limit and the error is positive. Otherwise the previous integral is retained. The rule prevents the integral from growing while the output is saturated in the direction that saturation already imposes; it does not guarantee the absence of overshoot or a zero terminal error, which are empirical outcomes.
+Integration is conditional. At each step the controller forms the candidate $I_{\mathrm{cand}}=\operatorname{clip}(I_{\mathrm{prev}}+e h,\pm I_{\max})$ and the corresponding raw output, using the proportional, rate and feedforward terms as well. The candidate is accepted if the raw output is inside the effective limit; it is also accepted when the output is saturated but the error drives it back toward the feasible interval, that is, when the raw output exceeds the limit and the error is negative, or when it is below the negative limit and the error is positive. Otherwise the previous integral is retained. The rule prevents the integral from growing while the output is saturated in the direction that saturation already imposes; it does not guarantee the absence of overshoot or a zero terminal error, which are empirical outcomes.
 
 The joint allocator inverts the two-thruster map and scales both thrusts by one factor:
 
 \begin{equation}
-T_u=\frac{X-4M}{2},\quad T_l=\frac{X+4M}{2},\quad
-\alpha=\begin{cases}
+\begin{aligned}
+T_u&=\frac{X-4M}{2},\qquad T_l=\frac{X+4M}{2},\\
+\alpha&=\begin{cases}
 1,&\max(|T_u|,|T_l|)=0,\\
 \min\{1,15/\max(|T_u|,|T_l|)\},&\text{otherwise}.
 \end{cases}
+\end{aligned}
 \end{equation}
 
 The scale is applied to both thrusts, so the allocated wrench is $\alpha(X,M)$: the direction is preserved and only the magnitude is reduced. The feasible region is the coupled diamond $|X|+4|M|\leq30$ of Chapter 3. Independent limits on X and M cannot represent it, because a request can satisfy both scalar limits and still lie outside the diamond.
 
-The allocated controller adds a second mechanism. After the allocation it back-calculates the integral memory from the difference between the allocated and the raw wrench, $\Delta I_i=h(\tau_{i,\mathrm{alloc}}-\tau_{i,\mathrm{raw}})/(K_{i}T_{\mathrm{track}})$ with \texttt{T\_track = 1 s}, and clips the result to the integral limit. The controller still returns the \textbf{raw} wrench, not the allocated one; the gateway independently repeats the allocation, and the transaction records the thrusts that were actually applied. Three quantities therefore appear in the record and must be reported separately: the requested wrench, the controller's predicted allocated wrench, and the applied command. They differ on saturated steps and on watchdog steps, where the applied thrust is forced to zero.
+The allocated controller adds a second mechanism. After the allocation it back-calculates the integral memory from the difference between the allocated and the raw wrench, $\Delta I_i=h(\tau_{i,\mathrm{alloc}}-\tau_{i,\mathrm{raw}})/(K_{i}T_{\mathrm{track}})$ with $T_{\mathrm{track}}=1$ s, and clips the result to the integral limit. The controller still returns the \textbf{raw} wrench, not the allocated one; the gateway independently repeats the allocation, and the transaction records the thrusts that were actually applied. Three quantities therefore appear in the record and must be reported separately: the requested wrench, the controller's predicted allocated wrench, and the applied command. They differ on saturated steps and on watchdog steps, where the applied thrust is forced to zero.
 
 Bounded integral memory is a code invariant: the stored value is clipped at every update and the back-calculation cannot exceed the limit. It is not a stability theorem, and it does not imply that the closed loop is free of overshoot.
 
@@ -311,7 +317,7 @@ Route construction & A* / scene geometry / post-processing & Path, clearance, re
 \hline
 Progress and lookahead & G12 projection and target & Progress, target, path error & Tracking and arrival checks \\
 \hline
-Control & Cascaded PID with feedforward & Requested wrench, integrals, pitch error & Step and tracking checks \\
+Control & Allocated inner PID with rate feedback and restoring feedforward & Requested wrench, integrals, pitch error & Step and tracking checks \\
 \hline
 Allocation & Joint inversion and scaling & Allocated wrench, $\alpha$, applied thrust & Allocation and saturation checks \\
 \hline

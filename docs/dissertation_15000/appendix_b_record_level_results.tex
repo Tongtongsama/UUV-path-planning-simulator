@@ -1,7 +1,7 @@
 \chapter{Record-level results}
 \label{app:record-level-results}
 
-This appendix holds the completeness evidence that the chapter summarises. Each table is generated from archived acceptance files, audits, reports, and stepwise records by \path{tools/build_appendix_b.py}; the script and its input hashes are recorded separately. Counts from different tiers are never pooled: B.1 and B.2 belong to the 54-case matrix, B.4 to the S4 D candidate, and B.5 and B.6 to the joint tier.
+This appendix holds the completeness evidence that the chapter summarises. Each table is generated from archived acceptance files, audits, reports, and stepwise records by \path{tools/build_appendix_b.py}; the script and its input hashes are recorded separately. Counts from different tiers are never pooled: Tables B.1 and B.2 belong to the 54-case matrix, Tables B.4 and B.5 to the S4 D candidate, and Tables B.6 and B.7 to the joint tier.
 
 \section{Nominal matrix, record by record}
 
@@ -179,7 +179,7 @@ The rules are those of Sections 5.3 to 5.6. Values are the recorded measurements
 \scriptsize
 \setlength{\tabcolsep}{2pt}
 \renewcommand{\arraystretch}{1.12}
-\begin{longtable}{@{}p{0.6cm}p{3.4cm}p{0.85cm}p{6.9cm}@{}}
+\begin{longtable}{@{}p{0.6cm}p{3.25cm}p{1.1cm}p{6.9cm}@{}}
 \caption{Implementation and control checks}\label{tab:app-b-3}\\
 \hline
 Rule & Test & Outcome & Measured value \\
@@ -577,11 +577,11 @@ B.1, B.2 & \path{artifacts/twin_axial_g12_real_matrix_20261113_01/final_audit_20
 \hline
 B.3 & \path{artifacts/twin_axial_motion/suite_recheck_20261031/*/acceptance.json}, \path{artifacts/twin_axial_pid/suite_recheck_20261031/*/acceptance.json}, \path{artifacts/twin_axial_v2_numerics/recheck_20261031/} \\
 \hline
-B.4 & \path{artifacts/twin_axial_s4_terminal_validation_20261117_01/summary.md}, \path{artifacts/twin_axial_s4_terminal_real_pilot_20261118_01/summary.md} \\
+B.4, B.5 & \path{artifacts/twin_axial_s4_terminal_validation_20261117_01/summary.md}, \path{artifacts/twin_axial_s4_terminal_real_pilot_20261118_01/summary.md} \\
 \hline
-B.5, B.6 & \path{artifacts/s4_joint18_20261120_01/joint18_summary.json}, \path{artifacts/s4_joint18_20261120_01/<record>/navigation.jsonl} \\
+B.6, B.7 & \path{artifacts/s4_joint18_20261120_01/joint18_summary.json}, \path{artifacts/s4_joint18_20261120_01/<record>/navigation.jsonl} \\
 \hline
-B.7 & \path{ros2/twin_axial_g12_link_v6/acceptance.py} \\
+B.8 & \path{ros2/twin_axial_g12_link_v6/acceptance.py} \\
 \hline
 \end{longtable}
 \endgroup

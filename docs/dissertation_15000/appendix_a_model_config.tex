@@ -220,7 +220,7 @@ $y=x_p$, $z=20-z_p$ and $\theta=\theta_p$.
 \caption{Coefficients shared by the reference model and the solver}
 \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{6.2cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
 \hline
-Quantity & Reference (\texttt{uuv\_3dof\_synthetic\_v1}) & Six-degree-of-freedom model \\
+Quantity & Reference (\path{uuv_3dof_synthetic_v1}) & Six-degree-of-freedom model \\
 \hline
 Rigid-body mass and pitch inertia & 20, 8 & 20, 8 \\
 \hline
@@ -239,8 +239,7 @@ Step & 0.05 & 0.05 \\
 \end{tabularx}
 \end{table}
 
-The reference model is the projection of this configuration onto $(u,w,q)$; it is not a
-replacement for the solver. What the solver adds is the sway, roll and yaw dynamics, the
-roll restoring law, the full attitude kinematics and the six-component added-mass
-Coriolis terms listed above. The Python configuration is stored in
-\texttt{config/vehicles/uuv\_3dof\_synthetic\_v1.yaml}.
+The reference model is the $(u,w,q)$ projection of this configuration, not a replacement
+for the solver. The solver adds sway, roll and yaw dynamics, the roll restoring law, full
+attitude kinematics and the six-component added-mass Coriolis terms above. The Python
+configuration is in \path{config/vehicles/uuv_3dof_synthetic_v1.yaml}.

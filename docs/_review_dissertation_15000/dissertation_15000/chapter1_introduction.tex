@@ -1,0 +1,49 @@
+\chapter{Introduction}
+\label{chap:introduction}
+
+\section{Background and Motivation}
+\label{sec:intro-background}
+
+Unmanned underwater vehicles (UUVs) can carry out survey, inspection, and monitoring tasks in areas where continuous human intervention is difficult \citep{wynn2014auvs,sahoo2019advancements}. A basic mission is transit between two specified locations. In a previously mapped area, a route can be planned before deployment using the known positions of static obstacles. Its execution remains a separate problem: a vehicle must turn, change depth, resist current, and remain clear of obstacles while its actuators and motion are constrained. This dissertation studies that distinction through a reproducible simulation of a single UUV navigating from a start point to a goal in an obstacle-containing longitudinal $x$--$z$ plane.
+
+The study assumes that the obstacle map and vehicle state are available to the planner and controller. It therefore concentrates on route execution with known information. Localisation, simultaneous localisation and mapping, online obstacle discovery, and avoidance of moving objects are outside the evaluated scope. These assumptions isolate the interaction among geometric planning, guidance, control, actuation, and nonlinear dynamics. They also bound the conclusions: successful simulation under ground-truth feedback does not demonstrate readiness for autonomous operation with uncertain sensors or an unidentified physical vehicle.
+
+\section{Problem Statement}
+\label{sec:intro-problem}
+
+A geometrically valid route does not necessarily define a dynamically executable motion. A search method can establish that a path lies in free space under its map and clearance assumptions, but the resulting turns may require changes in speed or attitude that a vehicle cannot realise. Kinodynamic planning formalises the relevance of motion constraints to path feasibility \citep{donald1993kinodynamic}. The practical issue for this study is the interface between the route and the vehicle: the route must be converted into guidance references, control requests, feasible thruster commands, and finally an executed trajectory. A path's geometric properties alone cannot establish the clearance or arrival performance of that trajectory.
+
+Underactuation makes the interface consequential. The synthetic vehicle has two axial thrusters that produce surge force and pitch moment but no direct heave force. Depth changes must therefore arise indirectly through pitch and forward motion. A smooth reference alone does not establish that this particular vehicle can follow it. Current modifies the vehicle's motion relative to the surrounding water, while finite thruster forces restrict the force--moment combinations the controller can command. A controller can consequently request an action that the allocator cannot deliver exactly. These limits motivate reporting requested and delivered actuation alongside path error and safety, rather than treating a successful path search as mission completion.
+
+Finally, a simulated result requires an explicit evidential boundary. Numerical agreement with a specified model, correct exchange of state and commands among processes, repeatability of a trial, and predictive validity for a physical UUV are different claims \citep{sargent2013verification,sandve2013ten}. The present study can test the first three within its recorded configuration. It cannot establish the last without identified vehicle parameters and physical trials. Accordingly, the central problem is to build a complete planning-to-dynamics feedback chain and determine, through predefined tests, where that chain succeeds and where it fails under the stated assumptions.
+
+\section{Aim and Research Questions}
+\label{sec:intro-rq}
+
+The aim is to develop and evaluate a UUV simulator for point-to-point navigation with obstacle avoidance and trajectory tracking in known static environments. The work contributes an integrated implementation and an auditable evaluation of its operating boundary; it does not propose A*, line-of-sight guidance, PID control, or geometric smoothing as new algorithms. Three questions organise the investigation:
+
+\begin{enumerate}
+\item[\textbf{RQ1.}] How can a synthetic nonlinear UUV model with two axial thrusters be specified and checked so that its longitudinal response and lack of direct heave actuation are explicit?
+\item[\textbf{RQ2.}] How can scene-based route construction, guidance, feedback control, thrust allocation, and actual dynamics integration be connected to execute a safe point-to-point task in known static obstacle scenes?
+\item[\textbf{RQ3.}] Within the tested configurations, how do prescribed currents, actuator constraints, and limited hydrodynamic parameter changes affect tracking, clearance, and arrival?
+\end{enumerate}
+
+The first question concerns model and implementation consistency, the second concerns end-to-end execution, and the third concerns measured operating limits. None asks whether the simulator predicts an identified real UUV.
+
+\section{Work Undertaken and Contributions}
+\label{sec:intro-contributions}
+
+First, the study specifies a synthetic six-degree-of-freedom vehicle model integrated by xdyn and a longitudinal reference used for independent checks. It defines a two-thruster configuration, the requested-to-delivered force and moment mapping, and the absence of a direct heave channel. Component checks address thrust allocation, static response, and initial motion; subsequent checks examine numerical, coordinate, current, and time consistency. The exact equations, parameters, and tolerances are presented in the model and methodology chapters.
+
+Second, the project connects scene geometry, a safety-checked reference path, finite-segment progress projection and lookahead guidance, an allocated surge/pitch PID inner controller, constrained thrust allocation, the dynamics solver, and returned state feedback. Its frozen nominal configuration uses a 1.5\,m reference-path clearance requirement, a 2.3\,m lookahead, and a 0.12\,m/s corner-speed setting. The two thrusters are limited to $\pm15$\,N each; their attainable surge-force and pitch-moment set is derived later as $|X|+4|M|\leq30$ in the specified units. These are properties of this configuration, not universal UUV design values. The formal S1--S3 routes arise from scene-geometry construction with rounded corners. A separate S4 comparison starts from a grid A* path and assesses safety-checked shortcutting, rounding, and a terminal-approach variant without attributing A* optimality to the formal routes.
+
+Third, the evaluation fixes three scenes, three nominal current conditions, five initial states, and one repeated baseline in each scene--current group: $3\times3\times(5+1)=54$ nominal trials per backend. Model, control, navigation, and repeatability checks specify what constitutes a valid result; frozen source and configuration hashes bind trials to their inputs. This protocol preserves failed trials and distinguishes reference-Python results from trials using the actual xdyn and Gazebo integration.
+
+Fourth, a separate boundary assessment tests three stronger upward-current inputs (0.10, 0.15, and 0.20\,m/s) and two damping scales (0.8 and 1.2). The three current cases fail the original checks in the Python reference and are rejected by the gate before real-backend execution. Their recorded thrust-saturation fraction is zero, showing that the observed failures were not accompanied by recorded allocation-limit events; this observation alone does not isolate the underlying tracking mechanism. The two damping cases pass their Python and real-backend checks. These discrete cases delimit the reported evidence, rather than defining a continuous robustness threshold. A short measured-current time-series demonstration is treated as an additional descriptive test.
+
+\section{Scope and Dissertation Structure}
+\label{sec:intro-scope}
+
+The evaluated mission has one vehicle, known static obstacles, prescribed start and goal positions, and ground-truth feedback. The model parameters and thrusters are synthetic; the actuators are idealised, and the principal task is longitudinal even though the solver integrates a six-degree-of-freedom state. The formal matrix uses prescribed uniform-current conditions. Separate S4 path variants and time-varying current demonstrations have their own, smaller evidence bases and are not included in the formal 54-trial denominator. No sea trial, sensor model, state estimator, dynamic-obstacle avoidance, or general ocean-current field is evaluated.
+
+Chapter~\ref{chap:literature-review} reviews the literature relevant to these choices. Subsequent chapters describe the system model and implementation, the experimental protocol, results, and their interpretation before concluding with limitations and future work.

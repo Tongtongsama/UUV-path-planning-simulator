@@ -57,12 +57,12 @@
     \coordinate (b) at (2.18,2.04);
     \coordinate (c) at (4.20,0.25);
     \draw[old] (a)--(b)--(c);
-    \foreach \s/\color in {1/blue!75!black,0.5/teal!75!black,0.25/orange!80!black,0.125/red!70!black} {
+    \foreach \s/\ink in {1/blue!75!black,0.5/teal!75!black,0.25/orange!80!black,0.125/red!70!black} {
       \pgfmathsetmacro{\ex}{2.18-1.25*\s}
       \pgfmathsetmacro{\ez}{2.04-1.10*\s}
       \pgfmathsetmacro{\fx}{2.18+1.25*\s}
       \pgfmathsetmacro{\fz}{2.04-1.10*\s}
-      \draw[\color,line width=0.75pt] (\ex,\ez) .. controls (b) .. (\fx,\fz);
+      \draw[\ink,line width=0.75pt] (\ex,\ez) .. controls (b) .. (\fx,\fz);
     }
     \fill (b) circle[radius=0.025cm] node[above] {$B$};
     \node[anchor=west] at (0.04,0.52) {$s=1,\;1/2,\;1/4,\;1/8$};

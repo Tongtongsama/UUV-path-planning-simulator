@@ -25,9 +25,9 @@ The design is a fixed campaign, not an adaptive experiment. The matrix, the thre
 
 \section{The frozen nominal matrix}
 
-The nominal matrix is three scenes $\times$ three current levels $\times$ five initial states, plus one repetition of the undisturbed initial state in every group. That is 45 nominal cases and 9 repetitions, 54 records in total. The scenes are S1 (single baffle), S2 and S3 (the two double-baffle geometries), all inside the boundary \texttt{[0, 20] $\times$ [$-$20, 0]}, with start \texttt{(2, $-$10)} and goal \texttt{(18, $-$10)}. The current levels are F0 (0, 0), F1 ($-$0.05, 0) and F2 (0, +0.05) m/s. The initial states are P0 (no perturbation), P1 (z +0.10 m, pitch +3$^\circ$), P2 (z $-$0.10 m, pitch $-$3$^\circ$), P3 (x +0.10 m, pitch $-$3$^\circ$) and P4 (x $-$0.10 m, pitch +3$^\circ$).
+The nominal matrix is three scenes $\times$ three current levels $\times$ five initial states, plus one repetition of the undisturbed initial state in every group. That is 45 nominal cases and 9 repetitions, 54 records in total. The scenes are S1 (single baffle), S2 and S3 (the two double-baffle geometries), all inside the boundary $[0,20]\times[-20,0]$, with start $(2,-10)$ and goal $(18,-10)$. The current levels are F0 (0, 0), F1 ($-$0.05, 0) and F2 (0, +0.05) m/s. The initial states are P0 (no perturbation), P1 (z +0.10 m, pitch +3$^\circ$), P2 (z $-$0.10 m, pitch $-$3$^\circ$), P3 (x +0.10 m, pitch $-$3$^\circ$) and P4 (x $-$0.10 m, pitch +3$^\circ$).
 
-The three scenes are all part of the formal design. S1 contains one rectangular baffle extending upward from the lower boundary. S2 has two alternating baffles, forcing a change from an upper passage to a lower passage. S3 retains the alternating layout but extends the first baffle higher and the second lower, increasing the required vertical transition. The obstacle extents are S1: \texttt{[9,10,$-$20,$-$8]}; S2: \texttt{[6,7,$-$20,$-$7]} and \texttt{[13,14,$-$13,0]}; S3: \texttt{[6,7,$-$20,$-$5.5]} and \texttt{[13,14,$-$14.5,0]}, in metres as \texttt{[x\_min,x\_max,z\_min,z\_max]}. This progression supplies three distinct geometric demands under one nominal controller configuration. It is not a claim that S3 alone measures overall performance, or that difficulty rises monotonically for every initial state and current. Chapter 6 reports each scene $\times$ current group separately before giving aggregate counts.
+The three scenes are all part of the formal design. S1 contains one rectangular baffle extending upward from the lower boundary. S2 has two alternating baffles, forcing a change from an upper passage to a lower passage. S3 retains the alternating layout but extends the first baffle higher and the second lower, increasing the required vertical transition. The obstacle extents, as $(x_{\min},x_{\max},z_{\min},z_{\max})$ in metres, are S1: $[9,10,-20,-8]$; S2: $[6,7,-20,-7]$ and $[13,14,-13,0]$; S3: $[6,7,-20,-5.5]$ and $[13,14,-14.5,0]$. This progression supplies three distinct geometric demands under one nominal controller configuration. It is not a claim that S3 alone measures overall performance, or that difficulty rises monotonically for every initial state and current. Chapter 6 reports each scene $\times$ current group separately before giving aggregate counts.
 
 \begin{figure}[htbp]
 \centering
@@ -171,7 +171,7 @@ C3 & Feedback or command interruption & Zero thrust no later than one integratio
 
 C1 and C2 are separate no-current, obstacle-free step tests of the allocated inner PID and two-thruster path described in \S{}4.4--\S{}4.5; they do not use the baseline controller's position/depth outer loop and are not part of the 54-case navigation matrix. The additional allocation-recovery case deliberately exercises saturation and back-calculation. C3 tests the command/feedback interruption and zero-thrust response; a failure of that safety mechanism also invalidates a navigation record.
 
-\section{Navigation acceptance (N1--N6)}
+\section{Navigation acceptance (N1--N7)}
 
 The navigation rules are applied to every record of the 54-case matrix. They are properties of the executed trajectory and of the record, not of the reference path.
 
@@ -192,14 +192,16 @@ N3 & Safety & Centre-to-obstacle and centre-to-boundary clearance $\geq$ 0.90 m 
 \hline
 N4 & Tracking & RMS distance to the reference polyline $\leq$ 0.35 m and maximum $\leq$ 0.80 m over the complete record; safety is independent and takes precedence \\
 \hline
-N5 & Saturation & Fraction of control steps with allocation scale $\alpha$ < 0.999 $\leq$ 20\%; reported separately from the hardware-limit compliance \\
+N5 & Saturation & Fraction of control steps with allocation scale $\alpha<0.999$ $\leq$ 20\%; reported separately from the hardware-limit compliance \\
 \hline
 N6 & Nominal success & At least 4 of 5 initial states pass in every scene $\times$ current group; the undisturbed P0 case must pass; no safety violation in any of the 45 nominal cases \\
+\hline
+N7 & Attitude envelope & Measured pitch within $\pm$75$^\circ$ for the whole run, while the reference is limited to $\pm$70$^\circ$; exceeding the guard fails the run \\
 \hline
 \end{tabularx}
 \end{table}
 
-N4 is computed against the reference polyline, not against a time-parametrised trajectory, because the task is path following. The complete record is used: a truncated failure is not scored on its prefix, and difficult segments are not removed from the RMS. N5 is a diagnostic of how often the request exceeds the feasible set; it is not a hardware limit, which is enforced by the allocator and recorded separately. N6 is a group rule, and it is deliberately weaker than "all 45 pass": it allows one failure per group but requires the undisturbed case to pass and requires that no failure be a safety violation. A group that passes N6 is not the same as a matrix that passes everywhere, and Chapter 6 reports both counts.
+N4 is computed against the reference polyline, not against a time-parametrised trajectory, because the task is path following. The complete record is used: a truncated failure is not scored on its prefix, and difficult segments are not removed from the RMS. N5 is a diagnostic of how often the request exceeds the feasible set; it is not a hardware limit, which is enforced by the allocator and recorded separately. N6 is a group rule, and it is deliberately weaker than "all 45 pass": it allows one failure per group but requires the undisturbed case to pass and requires that no failure be a safety violation. N7 formalises the attitude-envelope requirement of Chapter 3 on the measured pitch rather than on the reference. A group that passes N6 is not the same as a matrix that passes everywhere, and Chapter 6 reports both counts.
 
 \section{Repeatability and pose evidence (R1--R2)}
 
@@ -283,7 +285,7 @@ Four components are optional: terminal capture, controlled startup, the sampled 
 
 \subsection{The S4 joint tier}
 
-The joint tier runs S4 with variant D under three flows --- F0 no current, F1 constant current, F2 the v10 measured schedule --- with six runs per flow (P0 to P4 plus one repetition of P0): 18 nominal records, extended by 27 further repetitions to three runs per initial state, 45 records in total. F0 and F1 are controls; only F2 uses the measured schedule. It is simulator-only, single-scene and single-path, and it has its own denominator. It is never merged into the 54-case rate, and its records are not described as a real-backend matrix even though they are produced by the real backend, because the matrix design, not the backend, is what a "matrix" denotes.
+The joint tier runs S4 with variant D under three flows --- F0 no current, F1 constant current, F2 the v10 measured schedule --- with six runs per flow (P0 to P4 plus one repetition of P0): 18 nominal records, extended by 27 further repetitions to three runs per initial state, 45 records in total. F0 and F1 are controls; only F2 uses the measured schedule. The v10 profile is east-only: it starts at $+0.0325$ m/s and reaches $-0.3146$ m/s between 60 and 150 s, with $z=0$; the mission window therefore captures only its near-zero onset. It is simulator-only, single-scene and single-path, and it has its own denominator. It is never merged into the 54-case rate, and its records are not described as a real-backend matrix even though they are produced by the real backend, because the matrix design, not the backend, is what a "matrix" denotes.
 
 Table~\ref{tab:ch5-9} summarises the tiers and their denominators. The point of the table is negative: no two rows may be added together.
 
@@ -334,7 +336,7 @@ Operation & When & What it does \\
 \hline
 Seal & Once per release & Hashes source files, configuration, runtime inventory and the evidence index into one release hash; a child release records its parent's hash \\
 \hline
-Evaluate and guard & Before each launch & Rechecks the whole release chain, the Python evidence, the adapter equivalence and the read-only runtime; refuses an optimized interpreter; accepts only an in-process proof object, never a cached JSON report \\
+Evaluate and guard & Before each launch & Rechecks the whole release chain, the Python evidence, the adapter equivalence and the read-only runtime; refuses an optimised interpreter; accepts only an in-process proof object, never a cached JSON report \\
 \hline
 Bind & After a run & Ties the trial directory to the release and to the source snapshot it actually used \\
 \hline
@@ -407,6 +409,8 @@ Mission horizon & 300 s & frozen navigation baseline \\
 RMS, maximum tracking error & 0.35 m, 0.80 m & frozen navigation baseline, carried over unchanged \\
 \hline
 Saturation fraction & 20\% & frozen navigation baseline \\
+\hline
+Pitch envelope & 70$^\circ$ reference, 75$^\circ$ measured guard & frozen navigation baseline; the reference is slewed and limited, the measured guard is wider to allow tracking transients \\
 \hline
 \end{tabularx}
 \end{table}
